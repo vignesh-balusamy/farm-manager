@@ -167,6 +167,7 @@
   let treePhotoCounts = {};
   let activeTreeId = null;
   let treeFilter = "all";
+  let mapViewMode = "entrance"; // "entrance" (standing at West Gate looking East) | "north" (paper sketch)
 
   function defaultState() {
     return {
@@ -341,87 +342,126 @@
       return t.status === treeFilter;
     };
 
-    const parts = [];
-    // Column headers: West Fence Strip + West (12) → East (1)
-    parts.push(`<div class="map-hdr" style="font-size:0.62rem;">Fence</div>`);
-    parts.push(`<div class="map-hdr">West</div>`);
-    for (let c = layout.cols; c >= 1; c--) {
-      parts.push(`<div class="map-hdr">C${c}</div>`);
-    }
-    parts.push(`<div class="map-hdr">East</div>`);
+    const buildCellHtml = (id) => {
+      if (shedSet.has(id)) return `<div class="map-special map-shed">🏠<br/>SHED</div>`;
+      if (unplantedSet.has(id)) return `<div class="map-special map-unplanted">Not<br/>Planted</div>`;
+      if (noPlantSet.has(id)) return `<div class="map-special map-noplant">No<br/>Plant</div>`;
 
-    // Vertical West Fencing Row strip spanning R5 to R15 (matching South Fencing Row)
-    parts.push(`<div class="map-fence-bar map-west-fence">🪵 WEST FENCING ROW: Mahogany — 2 ft from fence, 8 ft gap (R5–R15)</div>`);
+      const t = treeMap.get(id);
+      const r = t ? t.row : Number((id.match(/^R(\d+)/) || [])[1]);
+      const visible = matchesFilter(t);
+      const pCount = treePhotoCounts[id] || 0;
+      const issueCount = (t && t.issues ? t.issues.length : 0);
+      const subParts = [];
+      if (issueCount) subParts.push(`${issueCount}!`);
+      if (pCount) subParts.push(`📷${pCount}`);
+      const sub = subParts.join(" ") || (t && t.species === "Mahogany" ? "🌳Mah." : t && t.species === "Jackfruit" ? "🍈Jack" : r === layout.elevatedHardSoilRow ? "Small" : t && t.status === "dead" ? "×" : "OK");
+      const dimStyle = visible ? "" : "opacity:0.22;";
+      const lm = layout.landmarks && layout.landmarks[id];
+      const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
+      const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
+      const speciesCls = t && t.species === "Jackfruit" ? "map-jackfruit" : t && t.species === "Mahogany" ? "map-mahogany" : "";
 
-    for (let r = 1; r <= layout.rows; r++) {
-      // Empty spacer in column 1 for R1–R4 (above West fence jog)
-      if (r < (layout.westExtraStartRow || 5)) {
-        parts.push(`<div></div>`);
-      }
-      // West border row label (clean R3 & R4 — single Main Gate sits in C12 slot below!)
-      if (r === layout.mahoganyRow) {
-        parts.push(`<div class="map-row-lbl maho-lbl">R${r}<br/>Hard</div>`);
-      } else if (r === (layout.jackfruitRow || 15)) {
-        parts.push(`<div class="map-row-lbl" style="background:#EAF4E4;color:#294B1A;border:1px solid #93B87A;font-size:0.6rem;">R${r}<br/>Jack</div>`);
-      } else {
-        parts.push(`<div class="map-row-lbl">R${r}</div>`);
-      }
-
-      for (let c = layout.cols; c >= 1; c--) {
-        if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
-          if (r === 3) {
-            parts.push(`<div class="map-special" style="grid-column: 3;grid-row: 4 / span 2;background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);">🚪<br/>MAIN<br/>GATE<br/><span style="font-size:0.56rem;opacity:0.85;">R3–R4</span></div>`);
-          } else if (r === 4) {
-            // Covered by the single spanning Main Gate block above
-          } else {
-            parts.push(`<div class="map-outside">—</div>`);
-          }
-          continue;
-        }
-        const id = `R${r}-C${c}`;
-        if (shedSet.has(id)) {
-          parts.push(`<div class="map-special map-shed">🏠<br/>SHED</div>`);
-          continue;
-        }
-        if (unplantedSet.has(id)) {
-          parts.push(`<div class="map-special map-unplanted">Not<br/>Planted</div>`);
-          continue;
-        }
-        if (noPlantSet.has(id)) {
-          parts.push(`<div class="map-special map-noplant">No<br/>Plant</div>`);
-          continue;
-        }
-
-        const t = treeMap.get(id);
-        const visible = matchesFilter(t);
-        const pCount = treePhotoCounts[id] || 0;
-        const issueCount = (t && t.issues ? t.issues.length : 0);
-        const subParts = [];
-        if (issueCount) subParts.push(`${issueCount}!`);
-        if (pCount) subParts.push(`📷${pCount}`);
-        const sub = subParts.join(" ") || (t && t.species === "Mahogany" ? "🌳Mah." : t && t.species === "Jackfruit" ? "🍈Jack" : r === layout.elevatedHardSoilRow ? "Small" : t && t.status === "dead" ? "×" : "OK");
-        const dimStyle = visible ? "" : "opacity:0.22;";
-        const lm = layout.landmarks && layout.landmarks[id];
-        const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
-        const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
-        const speciesCls = t && t.species === "Jackfruit" ? "map-jackfruit" : t && t.species === "Mahogany" ? "map-mahogany" : "";
-
-        parts.push(`
-          <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${speciesCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${lm ? esc(lm.note) : esc(t && t.customTag ? t.customTag : id)}">
-            ${esc(id)}
-            <span class="tree-tile-sub">${esc(sub)}</span>
-            ${lmBadge}
-          </button>
-        `);
-      }
-
-      parts.push(`<div class="map-row-lbl ${r === layout.mahoganyRow ? "maho-lbl" : ""}">R${r}</div>`);
-    }
-
-    // Explicit South Fencing Row (Mahogany 2 ft from South fence, 8 ft gap, diagonal to R15 Jackfruit)
-    parts.push(`<div class="map-fence-bar" style="grid-column:1 / -1;">🪵 SOUTH FENCING ROW: Mahogany — 2 ft inside fence, 8 ft spacing (offset / diagonal to Row 15 Jackfruit)</div>`);
+      return `
+        <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${speciesCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${lm ? esc(lm.note) : esc(t && t.customTag ? t.customTag : id)}">
+          ${esc(id)}
+          <span class="tree-tile-sub">${esc(sub)}</span>
+          ${lmBadge}
+        </button>
+      `;
+    };
 
     const grid = document.getElementById("treeGrid");
+    const subEl = document.getElementById("mapViewSubtitle");
+    const compTop = document.getElementById("mapCompassTop");
+    const compBot = document.getElementById("mapCompassBottom");
+    const parts = [];
+
+    if (mapViewMode === "entrance") {
+      grid.classList.add("entrance-view");
+      if (subEl) subEl.innerHTML = `<strong>Entrance View (Gate Side):</strong> Stand at the West Gate looking East — <strong>North (R1) ← Left</strong> · <strong>South (R15 Jackfruit) → Right</strong> · <strong>Gate ↓ Bottom</strong>.`;
+      if (compTop) compTop.innerHTML = `<span>← North (Row 1)</span><span>↑ Straight Ahead: East (Col 1)</span><span>South (Row 15 Jackfruit) →</span>`;
+      if (compBot) compBot.innerHTML = `<span>🚪 West Gate (R3–R4)</span><span>↓ Closest to You: West Fence (Col 12, R5–R15)</span><span>SW: No Plant (R14-C11/12)</span>`;
+
+      // Header row: Col label | R1..R15 | South Fence
+      parts.push(`<div class="map-hdr" style="font-size:0.65rem;">East→W</div>`);
+      for (let r = 1; r <= layout.rows; r++) {
+        const cls = r === layout.mahoganyRow ? "maho-lbl" : "";
+        const extra = r === (layout.jackfruitRow || 15) ? `style="background:#EAF4E4;color:#294B1A;border:1px solid #93B87A;"` : "";
+        const tag = r === layout.mahoganyRow ? `<br/><span style="font-size:0.56rem;">Hard</span>` : r === (layout.jackfruitRow || 15) ? `<br/><span style="font-size:0.56rem;">Jack</span>` : "";
+        parts.push(`<div class="map-hdr ${cls}" ${extra}>R${r}${tag}</div>`);
+      }
+      parts.push(`<div class="map-hdr" style="font-size:0.6rem;">Fence</div>`);
+
+      // Vertical South Mahogany fence strip on right edge (adjacent to R15 Jackfruit)
+      parts.push(`<div class="map-fence-bar map-south-fence-vert">🪵 SOUTH FENCING ROW: Mahogany (2 ft / 8 ft, diagonal to Jackfruit)</div>`);
+
+      // Rows from C1 (East, far away at top) down to C12 (West, closest to Gate at bottom)
+      for (let c = 1; c <= layout.cols; c++) {
+        parts.push(`<div class="map-row-lbl">${c === 1 ? "C1<br/>E" : c === layout.cols ? "C12<br/>W" : `C${c}`}</div>`);
+        for (let r = 1; r <= layout.rows; r++) {
+          if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
+            if (r === 3) {
+              parts.push(`<div class="map-special" style="grid-column: 4 / span 2;background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);font-size:0.66rem;">🚪 MAIN GATE (R3–R4)<br/><span style="font-size:0.56rem;opacity:0.85;">YOU ENTER HERE ↑</span></div>`);
+            } else if (r === 4) {
+              // Covered by spanning Main Gate
+            } else {
+              parts.push(`<div class="map-outside">—</div>`);
+            }
+            continue;
+          }
+          parts.push(buildCellHtml(`R${r}-C${c}`));
+        }
+      }
+
+      // Bottom West Mahogany Fencing bar spanning R5..R15 (columns 6..16)
+      parts.push(`<div style="grid-column: 1 / span 5;"></div>`);
+      parts.push(`<div class="map-fence-bar" style="grid-column: 6 / span 11;">🪵 WEST FENCING ROW: Mahogany — 2 ft from fence, 8 ft gap (R5–R15)</div>`);
+      parts.push(`<div></div>`);
+    } else {
+      grid.classList.remove("entrance-view");
+      if (subEl) subEl.innerHTML = `<strong>North-Up Sketch View:</strong> Matches your paper sketch — <strong>North ↑</strong> · <strong>Main Gate (West jog, R3–R4)</strong> · <strong>SHED (R4–R5, C7–C8)</strong>.`;
+      if (compTop) compTop.innerHTML = `<span>← West Fence (C12 R5–R15 • Gate R3–R4 • 🌳 Mahogany 2ft/8ft)</span><span>↑ North (Row 1)</span><span>East (Col 1 • Rows 1–15) →</span>`;
+      if (compBot) compBot.innerHTML = `<span>SW: No Plant (R14-C11 &amp; R14-C12)</span><span>↓ South Fence: Row 15 Jackfruit • 🌳 Mahogany Border (2ft from fence, 8ft gap, diagonal)</span><span></span>`;
+
+      parts.push(`<div class="map-hdr" style="font-size:0.62rem;">Fence</div>`);
+      parts.push(`<div class="map-hdr">West</div>`);
+      for (let c = layout.cols; c >= 1; c--) {
+        parts.push(`<div class="map-hdr">C${c}</div>`);
+      }
+      parts.push(`<div class="map-hdr">East</div>`);
+
+      parts.push(`<div class="map-fence-bar map-west-fence">🪵 WEST FENCING ROW: Mahogany — 2 ft from fence, 8 ft gap (R5–R15)</div>`);
+
+      for (let r = 1; r <= layout.rows; r++) {
+        if (r < (layout.westExtraStartRow || 5)) parts.push(`<div></div>`);
+        if (r === layout.mahoganyRow) {
+          parts.push(`<div class="map-row-lbl maho-lbl">R${r}<br/>Hard</div>`);
+        } else if (r === (layout.jackfruitRow || 15)) {
+          parts.push(`<div class="map-row-lbl" style="background:#EAF4E4;color:#294B1A;border:1px solid #93B87A;font-size:0.6rem;">R${r}<br/>Jack</div>`);
+        } else {
+          parts.push(`<div class="map-row-lbl">R${r}</div>`);
+        }
+
+        for (let c = layout.cols; c >= 1; c--) {
+          if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
+            if (r === 3) {
+              parts.push(`<div class="map-special" style="grid-column: 3;grid-row: 4 / span 2;background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);">🚪<br/>MAIN<br/>GATE<br/><span style="font-size:0.56rem;opacity:0.85;">R3–R4</span></div>`);
+            } else if (r === 4) {
+              // Covered by spanning Main Gate
+            } else {
+              parts.push(`<div class="map-outside">—</div>`);
+            }
+            continue;
+          }
+          parts.push(buildCellHtml(`R${r}-C${c}`));
+        }
+        parts.push(`<div class="map-row-lbl ${r === layout.mahoganyRow ? "maho-lbl" : ""}">R${r}</div>`);
+      }
+
+      parts.push(`<div class="map-fence-bar" style="grid-column:1 / -1;">🪵 SOUTH FENCING ROW: Mahogany — 2 ft inside fence, 8 ft spacing (offset / diagonal to Row 15 Jackfruit)</div>`);
+    }
+
     grid.innerHTML = parts.join("");
     grid.querySelectorAll("[data-tree-id]").forEach((btn) => {
       btn.addEventListener("click", () => openTreeModal(btn.dataset.treeId));
@@ -1261,6 +1301,16 @@
     };
     document.getElementById("btnExportCalendar").addEventListener("click", exportCal);
     document.getElementById("btnExportCalendar2").addEventListener("click", exportCal);
+
+    // Map view toggle (Entrance View vs North-Up Sketch)
+    document.querySelectorAll("#mapViewToggle .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#mapViewToggle .chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        mapViewMode = chip.dataset.view;
+        renderTrees();
+      });
+    });
 
     // Tree map filters, search, modal & photo upload
     document.querySelectorAll("#treeFilterChips .chip").forEach((chip) => {

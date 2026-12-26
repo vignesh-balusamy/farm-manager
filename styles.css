@@ -860,6 +860,23 @@ tr:last-child td {
   align-items: stretch;
 }
 
+.farm-map-grid.entrance-view {
+  grid-template-columns: 44px repeat(15, minmax(54px, 1fr)) 28px;
+  min-width: 960px;
+}
+
+.map-south-fence-vert {
+  grid-column: 17;
+  grid-row: 2 / span 12;
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 3px;
+  font-size: 0.65rem;
+  letter-spacing: 0.02em;
+}
+
 .map-west-fence {
   grid-column: 1;
   grid-row: 6 / span 11;
