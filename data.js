@@ -294,6 +294,32 @@ window.FARM_DATA = {
       doneDate: ""
     },
     {
+      id: "chk-moringa-jan30",
+      priority: "high",
+      category: "Nutrition",
+      title: "Jan 30, 2027: Plant PKM-1 Moringa (NE / North–South gaps between coconut palms)",
+      who: "You + Labour (Scheduled: 2027-01-30)",
+      costNote: "~₹300–₹600 seed + ₹1,000 pit prep (14–28 plants)",
+      why: "Winter drumstick market is strong (~₹115–₹120/kg avg). Along a 15-row North–South edge there are 14 gaps (25 ft each) → 14 plants at 1/gap (~12.5 ft from coconuts) or 28 plants at 2/gap (~8.5 ft from coconuts).",
+      steps: "Dig 1.5×1.5×1.5 ft pits centered between 2 coconut palms. Mix topsoil + 2–3 kg FYM + 100 g neem cake + 50 g SSP. Sow 2 certified PKM-1 seeds/pit (thin to 1 at day 20). Wrap each seedling with a shade-net/thorn guard against peacocks & pinch tip at ~3 ft height!",
+      tamil: "ஜனவரி 30: தென்னை மரங்களுக்கு நடுவில் (14 இடைவெளிகள் — 14 அல்லது 28 கன்றுகள்) 1.5 அடி குழி எடுத்து, தொழு உரம் + 100 கி வேப்பம்புண்ணாக்கு + 50 கி SSP இட்டு PKM-1 முருங்கை விதைக்கவும். மயில்களுக்கு வலை/முள் பாதுகாப்பு வைக்கவும்.",
+      done: false,
+      doneDate: ""
+    },
+    {
+      id: "chk-border-drip",
+      priority: "high",
+      category: "Water",
+      title: "Plan Drip Irrigation for Dry Border Rows (Mahogany, R15 Jackfruit, R14 & Moringa)",
+      who: "You (Get 1–2 local drip quotes before Feb heat)",
+      costNote: "Single 16 mm lateral + 4 LPH drippers (budget-friendly)",
+      why: "Border rows & elevated R14 dry out much faster than the inner plot — especially before Mar–May summer heat.",
+      steps: "Tap a single 16 mm lateral line from your R6-C2 borewell / nearest PVC riser along the South (R14–R15), West (Mahogany R5–R15), and Moringa row. Add a simple manual ball valve so borders can be watered separately when dry.",
+      tamil: "ஓர வரிசைகள் (மேற்கு/தெற்கு மகோகனி, R15 பலா, R14, முருங்கை) மண் விரைவாக காய்வதால், R6-C2 போர்வெல்/பைப்பிலிருந்து 16 மி.மீ. சொட்டு நீர் (drip) லைன் போடத் திட்டமிடவும்.",
+      done: false,
+      doneDate: ""
+    },
+    {
       id: "chk-photos",
       priority: "normal",
       category: "Maintenance",

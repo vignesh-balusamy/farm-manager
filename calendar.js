@@ -81,6 +81,29 @@ window.CalendarExporter = {
       });
     });
 
+    // 1b. Specific Dated Farm Reminders (Jan 2027)
+    events.push({
+      uid: `vignesh-moringa-prep-20270123@farmmanager`,
+      date: new Date(2027, 0, 23),
+      summary: "PREP (1 wk before): Buy PKM-1 Moringa seeds + Border Drip quote",
+      description: "Buy 1 packet certified PKM-1 seed (~₹300–₹600 covers 14–28 plants along North–South 14 gaps) + get peacock seedling guard mesh. Also ask local drip dealer for 16 mm lateral quote for dry border rows (R14, R15 Jackfruit, West/South Mahogany, Moringa).",
+      alarmHoursBefore: 24
+    });
+    events.push({
+      uid: `vignesh-moringa-plant-20270130@farmmanager`,
+      date: new Date(2027, 0, 30),
+      summary: "PLANT TODAY: PKM-1 Moringa (14–28 plants between coconut palms)",
+      description: "15 rows = 14 gaps (25 ft each) → 14 plants at 1/gap (~12.5 ft from coconuts) OR 28 plants at 2/gap (~8.5 ft from coconuts). Prep 1.5 ft pits (FYM + 100g neem cake + 50g SSP), sow 2 seeds/pit, install peacock guard immediately! Pinch tip at ~3 ft height later.",
+      alarmHoursBefore: 24
+    });
+    events.push({
+      uid: `vignesh-border-drip-20270205@farmmanager`,
+      date: new Date(2027, 1, 5),
+      summary: "WATER PLAN: Install/finalize Drip Irrigation for dry border rows",
+      description: "Dry border soil alert: plan single 16 mm drip lateral + ball valve from R6-C2 borewell/PVC riser for West Mahogany (R5–R15), South Mahogany + R15 Jackfruit, elevated R14 hard soil, and new PKM-1 Moringa row before peak Mar–May heat.",
+      alarmHoursBefore: 24
+    });
+
     // 2. 12 Monthly Farm Visit Checklists
     const plans = window.FARM_DATA.seasonalPlan;
     for (let m = 0; m < 12; m++) {
