@@ -358,10 +358,8 @@
       if (r < (layout.westExtraStartRow || 5)) {
         parts.push(`<div></div>`);
       }
-      // West border label (Main Gate at R3–R4!)
-      if (r === 3 || r === 4) {
-        parts.push(`<div class="map-row-lbl gate-lbl">🚪<br/>GATE</div>`);
-      } else if (r === layout.mahoganyRow) {
+      // West border row label (clean R3 & R4 — single Main Gate sits in C12 slot below!)
+      if (r === layout.mahoganyRow) {
         parts.push(`<div class="map-row-lbl maho-lbl">R${r}<br/>Hard</div>`);
       } else if (r === (layout.jackfruitRow || 15)) {
         parts.push(`<div class="map-row-lbl" style="background:#EAF4E4;color:#294B1A;border:1px solid #93B87A;font-size:0.6rem;">R${r}<br/>Jack</div>`);
@@ -371,8 +369,10 @@
 
       for (let c = layout.cols; c >= 1; c--) {
         if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
-          if (r === 4) {
-            parts.push(`<div class="map-special" style="background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);">🚪<br/>GATE</div>`);
+          if (r === 3) {
+            parts.push(`<div class="map-special" style="grid-column: 3;grid-row: 4 / span 2;background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);">🚪<br/>MAIN<br/>GATE<br/><span style="font-size:0.56rem;opacity:0.85;">R3–R4</span></div>`);
+          } else if (r === 4) {
+            // Covered by the single spanning Main Gate block above
           } else {
             parts.push(`<div class="map-outside">—</div>`);
           }
