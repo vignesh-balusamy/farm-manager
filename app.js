@@ -1,6 +1,6 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v9";
+  const STORAGE_KEY = "vignesh_farm_state_v10";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -23,7 +23,7 @@
   }
 
   function generateDefaultTrees() {
-    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 11, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyCells: ["R14-C6"], jackfruitRow: 15, elevatedHardSoilRow: 14 };
+    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 12, westExtraCol: 12, westExtraStartRow: 5, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyCells: ["R14-C6"], jackfruitRow: 15, elevatedHardSoilRow: 14 };
     const shedSet = new Set(layout.shedCells || []);
     const unplantedSet = new Set(layout.unplantedCells || []);
     const noPlantSet = new Set(layout.noPlantCells || []);
@@ -31,12 +31,14 @@
     const trees = [];
 
     for (let r = 1; r <= layout.rows; r++) {
-      for (let c = layout.cols; c >= 1; c--) { // West (11) → East (1)
+      for (let c = layout.cols; c >= 1; c--) { // West (12) → East (1)
+        if (c === layout.westExtraCol && r < layout.westExtraStartRow) continue; // Outside fence above Main Gate
         const id = `R${r}-C${c}`;
         if (shedSet.has(id) || unplantedSet.has(id) || noPlantSet.has(id)) continue;
         const isMaho = mahoSet.has(id);
         const isHardSoilR14 = r === (layout.elevatedHardSoilRow || 14) && !isMaho;
         const isJackfruit = r === (layout.jackfruitRow || 15);
+        const isWestExtra = c === layout.westExtraCol;
         trees.push({
           id,
           row: r,
@@ -51,8 +53,10 @@
               ? "Small palm — slightly elevated land & hard soil (water runs off). Build deeper crescent bund + FYM/coir-pith mulch!"
               : isJackfruit
                 ? "Replaced with Jackfruit (பலா) along South border (Row 15)."
-                : "",
-          customTag: isMaho ? "Mahogany" : isHardSoilR14 ? "Hard soil / Small" : isJackfruit ? "Jackfruit" : "",
+                : isWestExtra
+                  ? "Extra West fence-line coconut column (C12, R5–R15) from paper sketch."
+                  : "",
+          customTag: isMaho ? "Mahogany" : isHardSoilR14 ? "Hard soil / Small" : isJackfruit ? "Jackfruit" : isWestExtra ? "West fence col" : "",
           updatedAt: ""
         });
       }
@@ -358,6 +362,14 @@
       }
 
       for (let c = layout.cols; c >= 1; c--) {
+        if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
+          if (r === 4) {
+            parts.push(`<div class="map-special" style="background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);">🚪<br/>GATE</div>`);
+          } else {
+            parts.push(`<div class="map-outside">—</div>`);
+          }
+          continue;
+        }
         const id = `R${r}-C${c}`;
         if (shedSet.has(id)) {
           parts.push(`<div class="map-special map-shed">🏠<br/>SHED</div>`);
@@ -398,8 +410,8 @@
       parts.push(`<div class="map-row-lbl ${r === layout.mahoganyRow ? "maho-lbl" : ""}">R${r}</div>`);
     }
 
-    // Subtle South Mahogany border row indicator (2 ft from South fence, 8 ft gap, diagonal to R15 Jackfruit)
-    parts.push(`<div class="map-row-lbl maho-lbl" style="grid-column:1 / -1;padding:5px 8px;font-size:0.68rem;">🌳 South Fence Border: Mahogany row — 2 ft from fence, 8 ft spacing (offset / diagonal to Row 15 Jackfruit)</div>`);
+    // Explicit South Fencing Row (Mahogany 2 ft from South fence, 8 ft gap, diagonal to R15 Jackfruit)
+    parts.push(`<div class="map-fence-bar" style="grid-column:1 / -1;">🪵 SOUTH FENCING ROW: Mahogany — 2 ft inside fence, 8 ft spacing (offset / diagonal to Row 15 Jackfruit)</div>`);
 
     const grid = document.getElementById("treeGrid");
     grid.innerHTML = parts.join("");
