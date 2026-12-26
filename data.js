@@ -72,7 +72,7 @@ window.FARM_DATA = {
     jackfruitRow: 15,
     elevatedHardSoilRow: 14,
     landmarks: {
-      "R5-C2": { icon: "💧", label: "Bore", badge: "Borewell", note: "Borewell located near R5-C2. Inspect suction/discharge leaks & pressure on every visit." },
+      "R6-C2": { icon: "💧", label: "Bore", badge: "Borewell", note: "Borewell located near R6-C2. Inspect suction/discharge leaks & pressure on every visit." },
       "R4-C3": { icon: "⚡", label: "Pole", badge: "Power Pole & Motor Panel", note: "Overhead power line pole & motor starter panel near R4-C3. Keep fronds/branches trimmed well away from live lines and check panel weatherproofing." }
     },
     notes: [
@@ -82,7 +82,7 @@ window.FARM_DATA = {
       "South Fence Border: 1 row of Mahogany planted 2 ft from South fence with 8 ft spacing, offset/diagonal to the Row 15 Jackfruit row.",
       "Steel-roof SHED sits across Rows 4–5, Cols 7–8 (no side walls/floor yet — keep bags on a pallet + tarp).",
       "Rows 5–6, Cols 9 & 10 (just West/SW of shed) are marked 'Not planted'.",
-      "Borewell is near R5-C2; Power Line Pole & Motor Panel Board are near R4-C3.",
+      "Borewell is near R6-C2; Power Line Pole & Motor Panel Board are near R4-C3.",
       "Row 14 (C1–C10, excl. C6): small palms because land is slightly elevated & hard soil — water runs off! Build deeper crescent bunds + mulch/FYM.",
       "R14-C6: damaged palm replaced with Mahogany. South-West corner (R14-C11, R14-C12): 'No plant'.",
       "Row 15 (South edge, C1–C12): replaced with Jackfruit plants."

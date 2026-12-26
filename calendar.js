@@ -93,7 +93,7 @@ window.CalendarExporter = {
         uid: `thennai-visit-${m}-${this.fmtDate(target)}@farmadvisor`,
         date: target,
         summary: `Farm Visit (${plan.season}): ${plan.name} Coconut Check`,
-        description: `Action focus for ${active} Siranjeevi palms:\n${plan.focus}\n\nCheck:\n- ${plan.reminders.join("\n- ")}\n- Palm collars clear & dry\n- Basin moisture 4 in. deep\n- Borewell (R5-C2) & Motor Panel (R4-C3)\n- Log expenses & photos in Vignesh's Farm Manager.`,
+        description: `Action focus for ${active} Siranjeevi palms:\n${plan.focus}\n\nCheck:\n- ${plan.reminders.join("\n- ")}\n- Palm collars clear & dry\n- Basin moisture 4 in. deep\n- Borewell (R6-C2) & Motor Panel (R4-C3)\n- Log expenses & photos in Vignesh's Farm Manager.`,
         alarmHoursBefore: 48
       });
 
