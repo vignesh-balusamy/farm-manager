@@ -1,6 +1,6 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v8";
+  const STORAGE_KEY = "vignesh_farm_state_v9";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -397,6 +397,9 @@
 
       parts.push(`<div class="map-row-lbl ${r === layout.mahoganyRow ? "maho-lbl" : ""}">R${r}</div>`);
     }
+
+    // Subtle South Mahogany border row indicator (2 ft from South fence, 8 ft gap, diagonal to R15 Jackfruit)
+    parts.push(`<div class="map-row-lbl maho-lbl" style="grid-column:1 / -1;padding:5px 8px;font-size:0.68rem;">🌳 South Fence Border: Mahogany row — 2 ft from fence, 8 ft spacing (offset / diagonal to Row 15 Jackfruit)</div>`);
 
     const grid = document.getElementById("treeGrid");
     grid.innerHTML = parts.join("");

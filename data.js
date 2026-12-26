@@ -79,6 +79,8 @@ window.FARM_DATA = {
       "Steel-roof SHED sits across Rows 4–5, Cols 6–7 (no side walls/floor yet — keep bags on a pallet + tarp).",
       "Row 5, Cols 8 & 9 (just West of shed) are marked 'Not planted'.",
       "Borewell is near R5-C2; Power Line Pole & Motor Panel Board are near R4-C3.",
+      "West Border: 1 row of Mahogany planted 2 ft from West fence with 8 ft spacing (runs along C11 side; Gate is between R3 & R4).",
+      "South Border: 1 row of Mahogany planted 2 ft from South fence with 8 ft spacing, sitting next to / diagonal to the Row 15 Jackfruit border.",
       "Row 14 (C1–C9): small palms because land is slightly elevated & hard soil — water runs off! Build deeper crescent bunds + mulch/FYM to hold moisture.",
       "R14-C6: damaged palm replaced with Mahogany. South-West corner (R14-C10, R14-C11): 'No plant'.",
       "Row 15 (South edge): replaced with Jackfruit plants."
@@ -144,13 +146,13 @@ window.FARM_DATA = {
     },
     {
       id: "crop-mahogany",
-      name: "Mahogany (மகோகனி) — R14-C6",
-      zone: "Row 14, Col 6 (replaced damaged coconut)",
-      count: "1 plant (plus R14-C1..C9 small palms)",
+      name: "Mahogany (மகோகனி) — Borders + R14-C6",
+      zone: "West border (2 ft from fence, 8 ft gap) + South border (2 ft from fence, 8 ft gap, diagonal to R15 Jackfruit) + R14-C6",
+      count: "2 border rows + 1 replacement (R14-C6)",
       status: "Active",
       planted: "",
-      nextStep: "Row 14 is elevated & hard soil (water runs off). Build deeper crescent bunds + heavy FYM/coir-pith mulch around surviving R14 palms so water soaks in!",
-      note: "R14-C6 replaced damaged palm with Mahogany; R14-C10 & C11 are No Plant."
+      nextStep: "Keep straight leader stem (prune only low side forks!). Watch shade/root competition on neighbouring C11 coconuts & R15 jackfruit; trim any branches approaching West overhead lines or gate.",
+      note: "High-value timber border & windbreak — peacock-resistant! R14-C6 replaces a damaged coconut."
     },
     {
       id: "crop-jackfruit",
