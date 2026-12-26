@@ -933,6 +933,13 @@ tr:last-child td {
   box-shadow: inset 0 -3px 0 #8A6D3B;
 }
 
+.map-jackfruit {
+  background: #EAF4E4;
+  border-color: #93B87A;
+  color: #294B1A;
+  box-shadow: inset 0 -3px 0 #5C8D3E;
+}
+
 .map-landmark {
   box-shadow: inset 0 3px 0 #2678B2;
 }

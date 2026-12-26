@@ -66,6 +66,9 @@ window.FARM_DATA = {
     unplantedCells: ["R5-C8", "R5-C9"],
     noPlantCells: ["R14-C10", "R14-C11"],
     mahoganyRow: 14,
+    mahoganyCells: ["R14-C6"],
+    jackfruitRow: 15,
+    elevatedHardSoilRow: 14,
     landmarks: {
       "R5-C2": { icon: "💧", label: "Bore", badge: "Borewell", note: "Borewell located near R5-C2. Inspect suction/discharge leaks & pressure on every visit." },
       "R4-C3": { icon: "⚡", label: "Pole", badge: "Power Pole & Motor Panel", note: "Overhead power line pole & motor starter panel near R4-C3. Keep fronds/branches trimmed well away from live lines and check panel weatherproofing." }
@@ -76,8 +79,9 @@ window.FARM_DATA = {
       "Steel-roof SHED sits across Rows 4–5, Cols 6–7 (no side walls/floor yet — keep bags on a pallet + tarp).",
       "Row 5, Cols 8 & 9 (just West of shed) are marked 'Not planted'.",
       "Borewell is near R5-C2; Power Line Pole & Motor Panel Board are near R4-C3.",
-      "South-West corner (Row 14, Cols 10–11) is marked 'No plant'.",
-      "Row 14 (South side) is marked for Mahogany replacement as palms are not growing well."
+      "Row 14 (C1–C9): small palms because land is slightly elevated & hard soil — water runs off! Build deeper crescent bunds + mulch/FYM to hold moisture.",
+      "R14-C6: damaged palm replaced with Mahogany. South-West corner (R14-C10, R14-C11): 'No plant'.",
+      "Row 15 (South edge): replaced with Jackfruit plants."
     ]
   },
 
@@ -140,13 +144,23 @@ window.FARM_DATA = {
     },
     {
       id: "crop-mahogany",
-      name: "Mahogany (மகோகனி) — Row 14",
-      zone: "South side — Row 14 replacement",
-      count: "Planned replacement (weak coconut row)",
-      status: "Planned",
+      name: "Mahogany (மகோகனி) — R14-C6",
+      zone: "Row 14, Col 6 (replaced damaged coconut)",
+      count: "1 plant (plus R14-C1..C9 small palms)",
+      status: "Active",
       planted: "",
-      nextStep: "Replace only truly dead/failing palms in Row 14. Keep Mahogany strictly on the south edge (doesn't shade north rows heavily) and space wide from surviving coconuts.",
-      note: "Long-term timber asset noted on your Dec 26 farm sketch."
+      nextStep: "Row 14 is elevated & hard soil (water runs off). Build deeper crescent bunds + heavy FYM/coir-pith mulch around surviving R14 palms so water soaks in!",
+      note: "R14-C6 replaced damaged palm with Mahogany; R14-C10 & C11 are No Plant."
+    },
+    {
+      id: "crop-jackfruit",
+      name: "Jackfruit (பலா) — Row 15",
+      zone: "South border — full Row 15 (C1–C11)",
+      count: "Row 15 replacement",
+      status: "Active",
+      planted: "",
+      nextStep: "Mulch bases heavily in summer (young jackfruit hates drought on elevated/hard edges). Shape low branching crown so fruits stay reachable & don't shade coconuts.",
+      note: "Long-term fruit & timber border asset along South edge (Row 15)."
     },
     {
       id: "crop-banana",

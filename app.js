@@ -1,6 +1,6 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v7";
+  const STORAGE_KEY = "vignesh_farm_state_v8";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -23,26 +23,36 @@
   }
 
   function generateDefaultTrees() {
-    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 11, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyRow: 14 };
+    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 11, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyCells: ["R14-C6"], jackfruitRow: 15, elevatedHardSoilRow: 14 };
     const shedSet = new Set(layout.shedCells || []);
     const unplantedSet = new Set(layout.unplantedCells || []);
     const noPlantSet = new Set(layout.noPlantCells || []);
+    const mahoSet = new Set(layout.mahoganyCells || ["R14-C6"]);
     const trees = [];
 
     for (let r = 1; r <= layout.rows; r++) {
       for (let c = layout.cols; c >= 1; c--) { // West (11) → East (1)
         const id = `R${r}-C${c}`;
         if (shedSet.has(id) || unplantedSet.has(id) || noPlantSet.has(id)) continue;
-        const isMahoganyRow = r === layout.mahoganyRow;
+        const isMaho = mahoSet.has(id);
+        const isHardSoilR14 = r === (layout.elevatedHardSoilRow || 14) && !isMaho;
+        const isJackfruit = r === (layout.jackfruitRow || 15);
         trees.push({
           id,
           row: r,
           pos: c,
           col: c,
-          status: isMahoganyRow ? "watch" : "healthy",
-          issues: isMahoganyRow ? ["weak"] : [],
-          notes: isMahoganyRow ? "Row 14 marked for Mahogany replacement (from Dec 26 farm sketch)." : "",
-          customTag: isMahoganyRow ? "Mahogany row" : "",
+          species: isMaho ? "Mahogany" : isJackfruit ? "Jackfruit" : "Coconut",
+          status: isHardSoilR14 ? "watch" : "healthy",
+          issues: isHardSoilR14 ? ["weak"] : [],
+          notes: isMaho
+            ? "Damaged coconut replaced with Mahogany (R14-C6). Slightly elevated hard soil — build crescent bund + mulch."
+            : isHardSoilR14
+              ? "Small palm — slightly elevated land & hard soil (water runs off). Build deeper crescent bund + FYM/coir-pith mulch!"
+              : isJackfruit
+                ? "Replaced with Jackfruit (பலா) along South border (Row 15)."
+                : "",
+          customTag: isMaho ? "Mahogany" : isHardSoilR14 ? "Hard soil / Small" : isJackfruit ? "Jackfruit" : "",
           updatedAt: ""
         });
       }
@@ -322,6 +332,7 @@
       if (query && !t.id.toLowerCase().includes(query) && !(t.customTag || "").toLowerCase().includes(query)) return false;
       if (treeFilter === "all") return true;
       if (treeFilter === "mahogany") return t.row === layout.mahoganyRow;
+      if (treeFilter === "jackfruit") return t.row === (layout.jackfruitRow || 15);
       if (treeFilter === "photos") return (treePhotoCounts[t.id] || 0) > 0;
       return t.status === treeFilter;
     };
@@ -339,7 +350,9 @@
       if (r === 3 || r === 4) {
         parts.push(`<div class="map-row-lbl gate-lbl">🚪<br/>GATE</div>`);
       } else if (r === layout.mahoganyRow) {
-        parts.push(`<div class="map-row-lbl maho-lbl">R${r}<br/>Mah.</div>`);
+        parts.push(`<div class="map-row-lbl maho-lbl">R${r}<br/>Hard</div>`);
+      } else if (r === (layout.jackfruitRow || 15)) {
+        parts.push(`<div class="map-row-lbl" style="background:#EAF4E4;color:#294B1A;border:1px solid #93B87A;font-size:0.6rem;">R${r}<br/>Jack</div>`);
       } else {
         parts.push(`<div class="map-row-lbl">R${r}</div>`);
       }
@@ -366,14 +379,15 @@
         const subParts = [];
         if (issueCount) subParts.push(`${issueCount}!`);
         if (pCount) subParts.push(`📷${pCount}`);
-        const sub = subParts.join(" ") || (r === layout.mahoganyRow ? "Mah." : t && t.status === "dead" ? "×" : "OK");
+        const sub = subParts.join(" ") || (t && t.species === "Mahogany" ? "🌳Mah." : t && t.species === "Jackfruit" ? "🍈Jack" : r === layout.elevatedHardSoilRow ? "Small" : t && t.status === "dead" ? "×" : "OK");
         const dimStyle = visible ? "" : "opacity:0.22;";
         const lm = layout.landmarks && layout.landmarks[id];
         const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
         const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
+        const speciesCls = t && t.species === "Jackfruit" ? "map-jackfruit" : t && t.species === "Mahogany" ? "map-mahogany" : "";
 
         parts.push(`
-          <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${r === layout.mahoganyRow ? "map-mahogany" : ""} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${lm ? esc(lm.note) : esc(id)}">
+          <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${speciesCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${lm ? esc(lm.note) : esc(t && t.customTag ? t.customTag : id)}">
             ${esc(id)}
             <span class="tree-tile-sub">${esc(sub)}</span>
             ${lmBadge}
