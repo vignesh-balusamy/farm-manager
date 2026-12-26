@@ -62,15 +62,15 @@ window.FARM_DATA = {
     rows: 15,
     cols: 11,
     mainGate: { row: 3.5, col: 11, label: "Main Gate (West)" },
-    shedCells: ["R4-C7", "R4-C8", "R5-C7", "R5-C8"],
-    unplantedCells: ["R5-C9"],
+    shedCells: ["R4-C6", "R4-C7", "R5-C6", "R5-C7"],
+    unplantedCells: ["R5-C8", "R5-C9"],
     noPlantCells: ["R14-C10", "R14-C11"],
     mahoganyRow: 14,
     notes: [
       "Grid follows your paper sketch: 11 columns (Col 1 East → Col 11 West) × 15 rows (Row 1 North → Row 15 South).",
       "Main Gate is on the West border between Row 3 & Row 4 (Col 11 side).",
-      "Steel-roof SHED sits across Rows 4–5, Cols 7–8 (no side walls/floor yet — keep bags on a pallet + tarp).",
-      "Row 5, Col 9 (just West of shed) is marked 'Still not planted'.",
+      "Steel-roof SHED sits across Rows 4–5, Cols 6–7 (no side walls/floor yet — keep bags on a pallet + tarp).",
+      "Row 5, Cols 8 & 9 (just West of shed) are marked 'Not planted'.",
       "South-West corner (Row 14, Cols 10–11) is marked 'No plant'.",
       "Row 14 (South side) is marked for Mahogany replacement as palms are not growing well."
     ]

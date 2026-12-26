@@ -1,6 +1,6 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v5";
+  const STORAGE_KEY = "vignesh_farm_state_v6";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
