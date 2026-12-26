@@ -1,0 +1,4 @@
+# Ignore raw WhatsApp farm photos so personal photos are not accidentally pushed to public GitHub Pages
+WhatsApp Image *.jpeg
+WhatsApp Image *.jpg
+*.zip

@@ -1,0 +1,17 @@
+{
+  "name": "Vignesh's Farming Assistant",
+  "short_name": "Vignesh Farm",
+  "description": "Intelligent coconut farm teacher, tree tagging & photo journal, pest triage, fertilizer/water calculators, and monthly visit reminders.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F7F5EE",
+  "theme_color": "#1E4D36",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

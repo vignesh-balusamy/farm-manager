@@ -1,0 +1,172 @@
+// Thennai Guru — Real Google/Apple/Android Calendar (.ics) Reminder Export
+// Generates concrete 12-month reminders timed to the user's monthly visit day!
+
+window.CalendarExporter = {
+  pad(n) {
+    return String(n).padStart(2, "0");
+  },
+
+  fmtDate(date) {
+    return (
+      date.getFullYear() +
+      this.pad(date.getMonth() + 1) +
+      this.pad(date.getDate())
+    );
+  },
+
+  fmtTimestamp(date) {
+    return (
+      date.getUTCFullYear() +
+      this.pad(date.getUTCMonth() + 1) +
+      this.pad(date.getUTCDate()) +
+      "T" +
+      this.pad(date.getUTCHours()) +
+      this.pad(date.getUTCMinutes()) +
+      this.pad(date.getUTCSeconds()) +
+      "Z"
+    );
+  },
+
+  escapeIcs(text) {
+    return String(text || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/\n/g, "\\n")
+      .replace(/,/g, "\\,")
+      .replace(/;/g, "\\;");
+  },
+
+  addDays(date, days) {
+    const d = new Date(date.getTime());
+    d.setDate(d.getDate() + days);
+    return d;
+  },
+
+  buildEvents(profile) {
+    const now = new Date();
+    const visitDay = Math.min(Math.max(parseInt(profile.visitDayOfMonth, 10) || 28, 1), 28);
+    const active = profile.activePalms || 160;
+    const events = [];
+
+    // 1. Immediate urgent reminders from today
+    const urgentSteps = [
+      {
+        offset: 1,
+        summary: "URGENT: Verify mud removed from all palm collars",
+        desc: `Confirm labourers cleared 0.5–1 ft piled mud around all ${active} Siranjeevi palm bases (collar exposed, no tool cuts). Ask for 3 WhatsApp photos.`
+      },
+      {
+        offset: 3,
+        summary: "TERMITE TREATMENT: Drench affected palms + break mounds",
+        desc: "Apply Chlorpyrifos 20 EC @ 2.5–3 ml/L water (2–3 L/palm) around cleaned basin of affected & nearby palms. Wear gloves/mask."
+      },
+      {
+        offset: 5,
+        summary: "RHINOCEROS BEETLE: Fill top 3 inner leaf axils",
+        desc: "Hook out visible beetles with GI wire, then place 3–4 naphthalene balls + fine dry sand in top 3 innermost leaf axils (lasts 45–60 days)."
+      },
+      {
+        offset: 23,
+        summary: "FOLLOW-UP: Check termites (20-day re-drench if still active)",
+        desc: "Inspect previously termite-attacked palms and ask labour for close-up collar photos. Repeat drench only if fresh mud tubes appear."
+      }
+    ];
+
+    urgentSteps.forEach((u, i) => {
+      events.push({
+        uid: `thennai-urgent-${i}-${this.fmtDate(now)}@farmadvisor`,
+        date: this.addDays(now, u.offset),
+        summary: u.summary,
+        description: u.desc,
+        alarmHoursBefore: 12
+      });
+    });
+
+    // 2. 12 Monthly Farm Visit Checklists
+    const plans = window.FARM_DATA.seasonalPlan;
+    for (let m = 0; m < 12; m++) {
+      const target = new Date(now.getFullYear(), now.getMonth() + m, visitDay);
+      if (target <= now) {
+        target.setMonth(target.getMonth() + 1);
+      }
+      const plan = plans[target.getMonth()];
+      events.push({
+        uid: `thennai-visit-${m}-${this.fmtDate(target)}@farmadvisor`,
+        date: target,
+        summary: `Farm Visit (${plan.season}): ${plan.name} Coconut Check`,
+        description: `Action focus for ${active} Siranjeevi palms:\n${plan.focus}\n\nCheck:\n- ${plan.reminders.join("\n- ")}\n- Palm collars clear & dry\n- Basin moisture 4 in. deep\n- Log expenses & photos in Vignesh's Farming Assistant.`,
+        alarmHoursBefore: 48
+      });
+
+      // Prep reminder 3 days before monthly trip
+      events.push({
+        uid: `thennai-prep-${m}-${this.fmtDate(target)}@farmadvisor`,
+        date: this.addDays(target, -3),
+        summary: `Prep for Farm Visit: Confirm inputs & labour (${plan.name})`,
+        description: `Before leaving Bangalore: call supervisor to confirm labour availability, check Uzhavan app for PACCS Urea stock (₹266.50 MRP!), and pack PPE/naphthalene if due.`,
+        alarmHoursBefore: 12
+      });
+    }
+
+    // 3. Every-50-days Naphthalene / Crown Protection Cycle (7 cycles = ~1 yr)
+    for (let c = 1; c <= 7; c++) {
+      const dt = this.addDays(now, c * 50);
+      events.push({
+        uid: `thennai-rhino-${c}-${this.fmtDate(dt)}@farmadvisor`,
+        date: dt,
+        summary: "RHINO BEETLE: Refill Naphthalene + Sand in inner axils",
+        description: `50-day prophylactic refill for ${active} palms: put 3–4 naphthalene balls + fine dry sand into top 3 inner leaf axils around the central spear.`,
+        alarmHoursBefore: 24
+      });
+    }
+
+    return events;
+  },
+
+  generateICS(profile) {
+    const events = this.buildEvents(profile);
+    const stamp = this.fmtTimestamp(new Date());
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Vignesh's Farming Assistant//Siranjeevi Coconut Farm Advisor//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "X-WR-CALNAME:Vignesh's Farming Assistant Reminders",
+      "X-WR-TIMEZONE:Asia/Kolkata"
+    ];
+
+    events.forEach((ev) => {
+      const dStart = this.fmtDate(ev.date);
+      const dEnd = this.fmtDate(this.addDays(ev.date, 1));
+      lines.push("BEGIN:VEVENT");
+      lines.push(`UID:${ev.uid}`);
+      lines.push(`DTSTAMP:${stamp}`);
+      lines.push(`DTSTART;VALUE=DATE:${dStart}`);
+      lines.push(`DTEND;VALUE=DATE:${dEnd}`);
+      lines.push(`SUMMARY:${this.escapeIcs(ev.summary)}`);
+      lines.push(`DESCRIPTION:${this.escapeIcs(ev.description)}`);
+      lines.push("BEGIN:VALARM");
+      lines.push(`TRIGGER:-PT${ev.alarmHoursBefore || 24}H`);
+      lines.push("ACTION:DISPLAY");
+      lines.push(`DESCRIPTION:${this.escapeIcs(ev.summary)}`);
+      lines.push("END:VALARM");
+      lines.push("END:VEVENT");
+    });
+
+    lines.push("END:VCALENDAR");
+    return lines.join("\r\n");
+  },
+
+  downloadICS(profile) {
+    const content = this.generateICS(profile);
+    const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "vignesh-farming-assistant-reminders.ics";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+};

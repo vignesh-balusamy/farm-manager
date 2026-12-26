@@ -1,0 +1,1504 @@
+// Thennai Guru — Reactive UI Controller & Local Persistence
+(function () {
+  const STORAGE_KEY = "vignesh_farm_state_v5";
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // Safe lightweight markdown renderer (**bold** and newlines)
+  function fmtMd(str) {
+    return esc(str)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br/>");
+  }
+
+  function generateDefaultTrees() {
+    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 11, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyRow: 14 };
+    const shedSet = new Set(layout.shedCells || []);
+    const unplantedSet = new Set(layout.unplantedCells || []);
+    const noPlantSet = new Set(layout.noPlantCells || []);
+    const trees = [];
+
+    for (let r = 1; r <= layout.rows; r++) {
+      for (let c = layout.cols; c >= 1; c--) { // West (11) → East (1)
+        const id = `R${r}-C${c}`;
+        if (shedSet.has(id) || unplantedSet.has(id) || noPlantSet.has(id)) continue;
+        const isMahoganyRow = r === layout.mahoganyRow;
+        trees.push({
+          id,
+          row: r,
+          pos: c,
+          col: c,
+          status: isMahoganyRow ? "watch" : "healthy",
+          issues: isMahoganyRow ? ["weak"] : [],
+          notes: isMahoganyRow ? "Row 14 marked for Mahogany replacement (from Dec 26 farm sketch)." : "",
+          customTag: isMahoganyRow ? "Mahogany row" : "",
+          updatedAt: ""
+        });
+      }
+    }
+    return trees;
+  }
+
+  const TREE_ISSUES = [
+    { key: "termite", label: "Termite", ta: "கரையான்" },
+    { key: "rhino", label: "Rhino Beetle", ta: "காண்டாமிருக வண்டு" },
+    { key: "mud", label: "Mud Collar", ta: "அடிப்பகுதி மண் குவியல்" },
+    { key: "yellow", label: "Yellow Leaf / K", ta: "ஓலை மஞ்சள் / பொட்டாஷ்" },
+    { key: "rot", label: "Bole / Bud Rot", ta: "அழுகல் நோய்" },
+    { key: "weak", label: "Weak Growth", ta: "வளர்ச்சி குறைவு" }
+  ];
+
+  // --- IndexedDB Photo Store (auto-compressed phone photos, stays private offline) ---
+  const PhotoDB = {
+    db: null,
+    open() {
+      if (this.db) return Promise.resolve(this.db);
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
+        const req = indexedDB.open("thennai_photos_db", 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("photos")) {
+            const store = db.createObjectStore("photos", { keyPath: "id" });
+            store.createIndex("treeId", "treeId", { unique: false });
+          }
+        };
+        req.onsuccess = (e) => {
+          this.db = e.target.result;
+          resolve(this.db);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    },
+    async add(record) {
+      const db = await this.open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").put(record);
+        tx.oncomplete = () => resolve(record);
+        tx.onerror = () => reject(tx.error);
+      });
+    },
+    async getByTree(treeId) {
+      const db = await this.open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("photos", "readonly");
+        const idx = tx.objectStore("photos").index("treeId");
+        const req = idx.getAll(treeId);
+        req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.date || "").localeCompare(a.date || "")));
+        req.onerror = () => reject(req.error);
+      });
+    },
+    async getCounts() {
+      try {
+        const db = await this.open();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction("photos", "readonly");
+          const req = tx.objectStore("photos").getAll();
+          req.onsuccess = () => {
+            const map = {};
+            (req.result || []).forEach((r) => { map[r.treeId] = (map[r.treeId] || 0) + 1; });
+            resolve(map);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return {};
+      }
+    },
+    async remove(id) {
+      const db = await this.open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+  };
+
+  function compressImageFile(file, maxWidth = 900, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  let treePhotoCounts = {};
+  let activeTreeId = null;
+  let treeFilter = "all";
+
+  function defaultState() {
+    return {
+      profile: deepClone(window.FARM_DATA.defaultProfile),
+      checklist: deepClone(window.FARM_DATA.defaultChecklist),
+      expenses: deepClone(window.FARM_DATA.defaultExpenses),
+      plannedExpenses: deepClone(window.FARM_DATA.plannedExpenses || []),
+      trees: generateDefaultTrees(),
+      crops: deepClone(window.FARM_DATA.defaultCrops || []),
+      marketPrices: deepClone(window.FARM_DATA.defaultMarketPrices || []),
+      chat: [
+        {
+          role: "bot",
+          response: {
+            title: "Welcome! I'm Vignesh's Farming Assistant — your Siranjeevi Farm Teacher",
+            answer: "I already know your **2-acre Peravurani plot** (160 active Siranjeevi palms planted July 2024 as 6-month saplings at **25×25 ft** spacing, 2024 maize + 2025 groundnut history, and current termite/beetle/mud-collar issues).",
+            why: "Ask me anything directly in plain English — like a real agronomy mentor. Start with **'Why potash?'**, **'Termites & mud collar'**, **'Urea ₹500 check'**, **'Watering plan'**, or **'Best extra income'**.",
+            steps: [],
+            budget: "",
+            avoid: "",
+            tamil: ""
+          }
+        }
+      ],
+      selectedLabourTaskIds: ["chk-mud", "chk-debris", "chk-termite", "chk-beetle"],
+      taskFilter: "all"
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        profile: {
+          ...deepClone(window.FARM_DATA.defaultProfile),
+          ...(parsed.profile || {}),
+          prices: {
+            ...deepClone(window.FARM_DATA.defaultProfile.prices),
+            ...((parsed.profile && parsed.profile.prices) || {})
+          }
+        }
+      };
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      // Ignore storage quota errors cleanly
+    }
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function copyText(text, successMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+    } else {
+      fallbackCopy(text, successMsg);
+    }
+  }
+
+  function fallbackCopy(text, successMsg) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    toast(successMsg);
+  }
+
+  // Tab Navigation
+  function switchTab(tabName) {
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === `tab-${tabName}`);
+    });
+    document.querySelectorAll("#sidebarNav .nav-btn, #mobileNav button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tabName);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function bindNav() {
+    document.querySelectorAll("#sidebarNav .nav-btn, #mobileNav button").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.jump));
+    });
+  }
+
+  // --- RENDER: TREES & PHOTOS (Real 15×11 Farm Sketch Layout) ---
+  async function renderTrees() {
+    const layout = window.FARM_DATA.farmMapLayout;
+    if (!Array.isArray(state.trees) || !state.trees.length || (state.trees[0] && !state.trees[0].col)) {
+      state.trees = generateDefaultTrees();
+    }
+    treePhotoCounts = await PhotoDB.getCounts();
+
+    // Render photo inspection findings
+    const findingsEl = document.getElementById("photoFindingsContainer");
+    if (findingsEl && window.FARM_DATA.photoFindings) {
+      findingsEl.innerHTML = window.FARM_DATA.photoFindings.map((f) => {
+        const cls = f.severity === "urgent" ? "alert-danger" : f.severity === "high" ? "alert-amber" : "alert-green";
+        return `
+          <div class="alert-banner ${cls}" style="margin-bottom:0;flex-direction:column;gap:4px;">
+            <strong>${esc(f.title)}</strong>
+            <div class="small">${esc(f.text)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const stats = { healthy: 0, watch: 0, urgent: 0, dead: 0, withPhotos: 0 };
+    state.trees.forEach((t) => {
+      stats[t.status] = (stats[t.status] || 0) + 1;
+      if (treePhotoCounts[t.id]) stats.withPhotos++;
+    });
+
+    document.getElementById("treeStats").innerHTML = `
+      <div class="stat-card">
+        <div class="stat-label">🟢 Healthy</div>
+        <div class="stat-value" style="color:#2D6E48;">${stats.healthy}</div>
+        <div class="stat-note">of ${state.trees.length} mapped spots</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">🔴 Urgent</div>
+        <div class="stat-value" style="color:var(--danger);">${stats.urgent}</div>
+        <div class="stat-note">Red ribbon — treat first</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">🟡 Watch / R14</div>
+        <div class="stat-value" style="color:var(--amber);">${stats.watch}</div>
+        <div class="stat-note">Includes Row 14 Mahogany</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">📷 Photos Saved</div>
+        <div class="stat-value">${Object.values(treePhotoCounts).reduce((a, b) => a + b, 0)}</div>
+        <div class="stat-note">${stats.withPhotos} palms • ${stats.dead} replace</div>
+      </div>
+    `;
+
+    const query = (document.getElementById("treeSearchInput").value || "").trim().toLowerCase();
+    const treeMap = new Map(state.trees.map((t) => [t.id, t]));
+    const shedSet = new Set(layout.shedCells || []);
+    const unplantedSet = new Set(layout.unplantedCells || []);
+    const noPlantSet = new Set(layout.noPlantCells || []);
+
+    const matchesFilter = (t) => {
+      if (!t) return false;
+      if (query && !t.id.toLowerCase().includes(query) && !(t.customTag || "").toLowerCase().includes(query)) return false;
+      if (treeFilter === "all") return true;
+      if (treeFilter === "mahogany") return t.row === layout.mahoganyRow;
+      if (treeFilter === "photos") return (treePhotoCounts[t.id] || 0) > 0;
+      return t.status === treeFilter;
+    };
+
+    const parts = [];
+    // Column headers: West (11) → East (1)
+    parts.push(`<div class="map-hdr">West</div>`);
+    for (let c = layout.cols; c >= 1; c--) {
+      parts.push(`<div class="map-hdr">C${c}</div>`);
+    }
+    parts.push(`<div class="map-hdr">East</div>`);
+
+    for (let r = 1; r <= layout.rows; r++) {
+      // West border label (Main Gate at R3–R4!)
+      if (r === 3 || r === 4) {
+        parts.push(`<div class="map-row-lbl gate-lbl">🚪<br/>GATE</div>`);
+      } else if (r === layout.mahoganyRow) {
+        parts.push(`<div class="map-row-lbl maho-lbl">R${r}<br/>Mah.</div>`);
+      } else {
+        parts.push(`<div class="map-row-lbl">R${r}</div>`);
+      }
+
+      for (let c = layout.cols; c >= 1; c--) {
+        const id = `R${r}-C${c}`;
+        if (shedSet.has(id)) {
+          parts.push(`<div class="map-special map-shed">🏠<br/>SHED</div>`);
+          continue;
+        }
+        if (unplantedSet.has(id)) {
+          parts.push(`<div class="map-special map-unplanted">Not<br/>Planted</div>`);
+          continue;
+        }
+        if (noPlantSet.has(id)) {
+          parts.push(`<div class="map-special map-noplant">No<br/>Plant</div>`);
+          continue;
+        }
+
+        const t = treeMap.get(id);
+        const visible = matchesFilter(t);
+        const pCount = treePhotoCounts[id] || 0;
+        const issueCount = (t && t.issues ? t.issues.length : 0);
+        const subParts = [];
+        if (issueCount) subParts.push(`${issueCount}!`);
+        if (pCount) subParts.push(`📷${pCount}`);
+        const sub = subParts.join(" ") || (r === layout.mahoganyRow ? "Mah." : t && t.status === "dead" ? "×" : "OK");
+        const dimStyle = visible ? "" : "opacity:0.22;";
+
+        parts.push(`
+          <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${r === layout.mahoganyRow ? "map-mahogany" : ""}" style="${dimStyle}" data-tree-id="${esc(id)}">
+            ${esc(id)}
+            <span class="tree-tile-sub">${esc(sub)}</span>
+          </button>
+        `);
+      }
+
+      parts.push(`<div class="map-row-lbl ${r === layout.mahoganyRow ? "maho-lbl" : ""}">R${r}</div>`);
+    }
+
+    const grid = document.getElementById("treeGrid");
+    grid.innerHTML = parts.join("");
+    grid.querySelectorAll("[data-tree-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openTreeModal(btn.dataset.treeId));
+    });
+  }
+
+  function formatTreeTamil(t) {
+    const issueTa = (t.issues || [])
+      .map((k) => (TREE_ISSUES.find((x) => x.key === k) || {}).ta)
+      .filter(Boolean)
+      .join(", ");
+    const statusTa = t.status === "urgent" ? "அவசரம் (சிவப்பு)" : t.status === "watch" ? "கவனிக்கவும் (மஞ்சள்)" : t.status === "dead" ? "மாற்றுக் கன்று (×)" : "நல்ல நிலை";
+    return `• ${t.id}${t.customTag ? ` (${t.customTag})` : ""} — ${statusTa}${issueTa ? ` | பிரச்சினை: ${issueTa}` : ""}${t.notes ? ` | குறிப்பு: ${t.notes}` : ""}`;
+  }
+
+  async function openTreeModal(treeId) {
+    activeTreeId = treeId;
+    const t = state.trees.find((x) => x.id === treeId);
+    if (!t) return;
+
+    document.getElementById("tmTitle").textContent = t.id;
+    document.getElementById("tmSubtitle").textContent = `Row ${t.row} • Palm ${t.pos}${t.updatedAt ? ` • Updated ${t.updatedAt}` : ""}`;
+    document.getElementById("tmStatus").value = t.status || "healthy";
+    document.getElementById("tmCustomTag").value = t.customTag || "";
+    document.getElementById("tmNotes").value = t.notes || "";
+    document.getElementById("tmPhotoCaption").value = "";
+
+    const chipWrap = document.getElementById("tmIssueChips");
+    chipWrap.innerHTML = TREE_ISSUES.map((iss) => {
+      const on = (t.issues || []).includes(iss.key);
+      return `<button type="button" class="chip ${on ? "active" : ""}" data-issue="${esc(iss.key)}">${esc(iss.label)}</button>`;
+    }).join("");
+    chipWrap.querySelectorAll("[data-issue]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btn.classList.toggle("active");
+      });
+    });
+
+    await renderModalPhotos(treeId);
+    document.getElementById("treeModal").style.display = "flex";
+  }
+
+  async function renderModalPhotos(treeId) {
+    const grid = document.getElementById("tmPhotoGrid");
+    try {
+      const photos = await PhotoDB.getByTree(treeId);
+      if (!photos.length) {
+        grid.innerHTML = `<p class="small muted" style="grid-column:1/-1;margin:0;">No photos saved for ${esc(treeId)} yet. Tap <strong>Take / Upload Photo</strong> above on your phone!</p>`;
+        return;
+      }
+      grid.innerHTML = photos.map((ph) => `
+        <div class="photo-card">
+          <img src="${ph.dataUrl}" alt="${esc(ph.caption || ph.treeId)}" data-full-img="${esc(ph.id)}" />
+          <div class="photo-card-meta">
+            <div><strong>${esc(ph.date)}</strong></div>
+            ${ph.caption ? `<div>${esc(ph.caption)}</div>` : ""}
+            <button type="button" class="btn btn-sm btn-ghost" data-del-photo="${esc(ph.id)}" style="color:var(--danger);padding:2px 0;margin-top:3px;">Delete</button>
+          </div>
+        </div>
+      `).join("");
+
+      grid.querySelectorAll("[data-full-img]").forEach((img) => {
+        img.addEventListener("click", () => {
+          const w = window.open("", "_blank");
+          if (w) w.document.write(`<title>${esc(treeId)}</title><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="${img.src}" style="max-width:100%;max-height:100vh;"/></body>`);
+        });
+      });
+      grid.querySelectorAll("[data-del-photo]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await PhotoDB.remove(btn.dataset.delPhoto);
+          await renderModalPhotos(treeId);
+          renderTrees();
+          toast("Photo deleted");
+        });
+      });
+    } catch (e) {
+      grid.innerHTML = `<p class="small muted" style="grid-column:1/-1;">Photo storage unavailable in this browser mode.</p>`;
+    }
+  }
+
+  // --- RENDER: TODAY & REMINDERS ---
+  function renderToday() {
+    const p = state.profile;
+    const age = window.FarmAdvisor.getPalmAgeInfo(p);
+    const fert = window.FarmAdvisor.calculateFertilizer(p);
+    const water = window.FarmAdvisor.calculateWatering(p);
+    const nowMonth = new Date().getMonth();
+    const seasonPlan = window.FARM_DATA.seasonalPlan[nowMonth];
+    const totalSpend = state.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    document.getElementById("sidebarFarmSummary").textContent = `${p.activePalms} active • ${p.spacingFt}×${p.spacingFt} ft`;
+    document.getElementById("sidebarAgePill").textContent = `${age.yearsInField} yrs in field`;
+    document.getElementById("todaySubtitle").textContent = `${p.variety} • ${seasonPlan.name} (${seasonPlan.season}) • Monthly visit: day ${p.visitDayOfMonth}`;
+
+    // Urgent banners
+    const mudOpen = state.checklist.some((t) => t.id === "chk-mud" && !t.done);
+    const banners = [];
+    if (mudOpen) {
+      banners.push(`
+        <div class="alert-banner alert-danger">
+          <span>🚨</span>
+          <div><strong>Urgent #1 — Undo piled mud at palm bases:</strong> ½–1 ft mud against the collar triggers termites & collar rot. Have labourers pull it outward gently before applying any fertilizer or drench.</div>
+        </div>
+      `);
+    }
+    banners.push(`
+      <div class="alert-banner alert-amber">
+        <span>💰</span>
+        <div><strong>Price Guardrail:</strong> Never pay <strong>₹500</strong> for 45 kg Neem-Coated Urea — India's legal statutory MRP is <strong>₹266.50</strong> (buy from PACCS cooperative with PoS bill). Check printed MRP on MOP (~₹1,750–₹2,200) and ask for plain powder SSP.</div>
+      </div>
+    `);
+    document.getElementById("urgentBanners").innerHTML = banners.join("");
+
+    // Stats cards
+    document.getElementById("todayStats").innerHTML = `
+      <div class="stat-card">
+        <div class="stat-label">Active Palms</div>
+        <div class="stat-value">${p.activePalms} <span style="font-size:0.9rem;color:var(--text-soft);font-weight:500;">/ ${p.totalPlanted}</span></div>
+        <div class="stat-note">${p.inactivePalms} weak/inactive to inspect</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Palm Age</div>
+        <div class="stat-value">${age.yearsInField} yrs</div>
+        <div class="stat-note">${age.totalAgeYears} yrs total • ${age.stageLabel.split("(")[0].trim()}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Water Target Now</div>
+        <div class="stat-value">${water.dailyPerPalm} L/day</div>
+        <div class="stat-note">${water.litresPerCyclePerPalm} L every ${water.intervalDays}d per palm</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Logged Spend</div>
+        <div class="stat-value">₹${totalSpend.toLocaleString("en-IN")}</div>
+        <div class="stat-note">₹${Math.round(totalSpend / Math.max(1, p.activePalms))}/palm • Split est. ₹${fert.chemCostPerPalm}/palm</div>
+      </div>
+    `;
+
+    renderChecklist();
+    renderTimeline();
+  }
+
+  function renderChecklist() {
+    const doneCount = state.checklist.filter((t) => t.done).length;
+    const total = state.checklist.length;
+    const pct = total ? Math.round((doneCount / total) * 100) : 0;
+    document.getElementById("checklistProgressBar").style.width = `${pct}%`;
+    document.getElementById("checklistProgressText").textContent = `${doneCount} of ${total} tasks completed (${pct}%)`;
+
+    const filter = state.taskFilter || "all";
+    const items = state.checklist.filter((t) => {
+      if (filter === "all") return true;
+      if (filter === "urgent") return t.priority === "urgent" || t.priority === "high";
+      return t.category === filter;
+    });
+
+    const container = document.getElementById("checklistContainer");
+    if (!items.length) {
+      container.innerHTML = `<p class="muted small">No tasks match this filter.</p>`;
+      return;
+    }
+
+    container.innerHTML = items.map((t) => `
+      <div class="task-item ${esc(t.priority)} ${t.done ? "done" : ""}">
+        <div class="task-row">
+          <input class="task-check" type="checkbox" data-task-id="${esc(t.id)}" ${t.done ? "checked" : ""} />
+          <div class="task-body">
+            <p class="task-title">${esc(t.title)}</p>
+            <div class="task-meta">
+              <span class="badge badge-${esc(t.priority)}">${esc(t.priority.toUpperCase())}</span>
+              <span>• ${esc(t.category)}</span>
+              <span>• ${esc(t.who)}</span>
+              <span>• ${esc(t.costNote)}</span>
+              ${t.done && t.doneDate ? `<span>• Done ${esc(t.doneDate)}</span>` : ""}
+            </div>
+            <div class="task-details">
+              <div><strong>Why:</strong> ${esc(t.why)}</div>
+              <div style="margin-top:4px;"><strong>How:</strong> ${esc(t.steps)}</div>
+              <div class="tamil-box"><strong>தமிழ் (Labour):</strong> ${esc(t.tamil)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join("");
+
+    container.querySelectorAll(".task-check").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const task = state.checklist.find((x) => x.id === cb.dataset.taskId);
+        if (!task) return;
+        task.done = cb.checked;
+        task.doneDate = cb.checked ? new Date().toISOString().slice(0, 10) : "";
+        saveState();
+        renderToday();
+      });
+    });
+  }
+
+  function renderTimeline() {
+    const curMonth = new Date().getMonth();
+    const html = window.FARM_DATA.seasonalPlan.map((m) => `
+      <div class="month-card ${m.month === curMonth ? "current" : ""}">
+        <div class="flex-between">
+          <h4>${esc(m.name)}</h4>
+          ${m.month === curMonth ? `<span class="badge badge-good">NOW</span>` : ""}
+        </div>
+        <div class="small muted" style="font-weight:600;margin-bottom:5px;">${esc(m.season)}</div>
+        <div style="font-size:0.83rem;margin-bottom:6px;">${esc(m.focus)}</div>
+        <ul style="margin:0;padding-left:16px;font-size:0.79rem;color:var(--text-muted);">
+          ${m.reminders.map((r) => `<li>${esc(r)}</li>`).join("")}
+        </ul>
+      </div>
+    `).join("");
+    document.getElementById("timelineContainer").innerHTML = html;
+  }
+
+  // --- RENDER: ASK FARM TEACHER & TRIAGE ---
+  function renderChat() {
+    const win = document.getElementById("chatWindow");
+    win.innerHTML = state.chat.map((m) => {
+      if (m.role === "user") {
+        return `<div class="chat-msg chat-user">${esc(m.text)}</div>`;
+      }
+      const r = m.response;
+      return `
+        <div class="chat-msg chat-bot">
+          <h4>🧑‍🌾 ${esc(r.title)}</h4>
+          <div>${fmtMd(r.answer)}</div>
+          ${r.why ? `<div class="chat-section"><strong class="lbl">Why (The Science)</strong>${fmtMd(r.why)}</div>` : ""}
+          ${r.steps && r.steps.length ? `
+            <div class="chat-section"><strong class="lbl">Exact Action Steps</strong>
+              <ul>${r.steps.map((s) => `<li>${fmtMd(s)}</li>`).join("")}</ul>
+            </div>` : ""}
+          ${r.budget ? `<div class="chat-section"><strong class="lbl">Budget-Smart Option</strong>${fmtMd(r.budget)}</div>` : ""}
+          ${r.avoid ? `<div class="chat-section"><strong class="lbl">Mistake to Avoid</strong>${fmtMd(r.avoid)}</div>` : ""}
+          ${r.tamil ? `<div class="tamil-box"><strong>தமிழ் (Labour line):</strong> ${esc(r.tamil)}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+    win.scrollTop = win.scrollHeight;
+  }
+
+  function submitQuestion(text) {
+    const q = (text || "").trim();
+    if (!q) return;
+    state.chat.push({ role: "user", text: q });
+    const res = window.FarmAdvisor.askTeacher(q, state);
+    state.chat.push({ role: "bot", response: res });
+    saveState();
+    renderChat();
+  }
+
+  function renderTriage() {
+    const container = document.getElementById("triageContainer");
+    container.innerHTML = window.FarmAdvisor.triageOptions.map((grp, gi) => `
+      <div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-soft);">
+        <strong style="color:var(--primary);display:block;margin-bottom:8px;">${esc(grp.zone)}</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${grp.symptoms.map((s, si) => `
+            <button class="btn btn-sm" style="justify-content:flex-start;text-align:left;white-space:normal;line-height:1.35;" data-gi="${gi}" data-si="${si}">
+              ${esc(s.label)}
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
+
+    container.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const s = window.FarmAdvisor.triageOptions[Number(b.dataset.gi)].symptoms[Number(b.dataset.si)];
+        const pest = window.FARM_DATA.pests.find((x) => x.id === s.pestId);
+        const cls = s.urgency === "URGENT" || s.urgency === "CRITICAL" ? "alert-danger" : "alert-amber";
+        document.getElementById("triageResult").innerHTML = `
+          <div class="alert-banner ${cls}" style="flex-direction:column;gap:6px;margin-bottom:0;">
+            <div><span class="badge badge-${s.urgency === "MEDIUM" ? "medium" : s.urgency === "HIGH" ? "high" : "critical"}">${esc(s.urgency)}</span> <strong style="margin-left:6px;">${pest ? esc(pest.name) : "Diagnosis"}</strong></div>
+            <div>${esc(s.note)}</div>
+            ${pest ? `
+              <div class="small" style="margin-top:4px;"><strong>Budget/Organic fix:</strong> ${esc(pest.budgetFix)}</div>
+              <div class="small"><strong>Standard fix:</strong> ${esc(pest.standardFix)} (${esc(pest.estCost)})</div>
+              <div class="tamil-box" style="width:100%;"><strong>தமிழ்:</strong> ${esc(pest.tamilAction)}</div>
+            ` : ""}
+          </div>
+        `;
+      });
+    });
+  }
+
+  // --- RENDER: CALCULATORS ---
+  function syncCalcInputsFromProfile() {
+    const p = state.profile;
+    document.getElementById("calcPalms").value = p.activePalms;
+    document.getElementById("calcBudgetMode").value = p.budgetMode || "budget";
+    document.getElementById("calcSspType").value = p.prices.sspType || "powder";
+    document.getElementById("wSeason").value = window.FarmAdvisor.getCurrentSeasonKey();
+    document.getElementById("wSoil").value = p.soilType || "sandy_loam";
+    document.getElementById("wMethod").value = p.irrigationType || "basin";
+    document.getElementById("wMulch").value = p.mulchType || "none";
+  }
+
+  function renderStockCalc() {
+    const el = document.getElementById("stockCalcResults");
+    if (!el) return;
+    const active = Number(document.getElementById("calcPalms").value) || state.profile.activePalms || 160;
+    const stock = {
+      neemCake: document.getElementById("stkNeem").value,
+      mop: document.getElementById("stkMop").value,
+      ssp: document.getElementById("stkSsp").value,
+      urea: document.getElementById("stkUrea").value
+    };
+    const rows = window.FarmAdvisor.calculateFromStock(stock, active, state.profile);
+    el.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Input</th><th>Stock</th><th>Dose / Palm (${active})</th><th>vs. TNAU Split</th><th>Status</th><th>Teacher Recommendation</th></tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => {
+              const badgeCls = r.status === "ideal" ? "good" : r.status === "high" ? "urgent" : r.status === "missing" ? "critical" : "high";
+              return `
+                <tr>
+                  <td><strong>${esc(r.label)}</strong></td>
+                  <td>${r.kg} kg</td>
+                  <td><strong style="font-size:1.02rem;color:var(--primary);">${r.gPerPalm} g</strong></td>
+                  <td class="small muted">Budget ${r.recBudgetG} g · Full ${r.recFullG} g</td>
+                  <td><span class="badge badge-${badgeCls}">${esc(r.statusLabel)}</span></td>
+                  <td class="small" style="white-space:normal;min-width:210px;">${fmtMd(r.advice)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderMarketPrices() {
+    const tbody = document.getElementById("marketPricesBody");
+    if (!tbody) return;
+    if (!Array.isArray(state.marketPrices) || !state.marketPrices.length) {
+      state.marketPrices = deepClone(window.FARM_DATA.defaultMarketPrices || []);
+    }
+    tbody.innerHTML = state.marketPrices.map((m) => `
+      <tr>
+        <td><strong>${esc(m.crop)}</strong></td>
+        <td>
+          <input type="number" class="mp-input" data-mp-id="${esc(m.id)}" value="${Number(m.modal) || 0}" min="1" style="width:76px;padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;font-weight:700;" />
+          <span class="small muted">/${esc(m.unit)}</span>
+        </td>
+        <td class="small">₹${m.low}–₹${m.high}/${esc(m.unit)}</td>
+        <td><span class="badge badge-${m.trend.includes("Peak") || m.trend.includes("Strong") ? "good" : "normal"}">${esc(m.trend)}</span></td>
+        <td class="small muted">${esc(m.source)}</td>
+        <td class="small" style="white-space:normal;min-width:190px;">${esc(m.note)}</td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll(".mp-input").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const rec = state.marketPrices.find((x) => x.id === inp.dataset.mpId);
+        if (!rec) return;
+        rec.modal = Math.max(1, Number(inp.value) || rec.modal);
+        saveState();
+        toast(`${rec.crop} updated to ₹${rec.modal}/${rec.unit}`);
+      });
+    });
+  }
+
+  function renderFertilizerCalc() {
+    renderStockCalc();
+    const activePalms = Number(document.getElementById("calcPalms").value) || state.profile.activePalms;
+    const budgetMode = document.getElementById("calcBudgetMode").value;
+    const method = document.getElementById("calcMethod").value;
+    const sspType = document.getElementById("calcSspType").value;
+
+    const tempProfile = deepClone(state.profile);
+    tempProfile.prices.sspType = sspType;
+    const r = window.FarmAdvisor.calculateFertilizer(tempProfile, { activePalms, budgetMode, method });
+
+    document.getElementById("fertResults").innerHTML = `
+      <div class="grid-4 mb-12">
+        <div class="stat-card">
+          <div class="stat-label">MOP / Palm</div>
+          <div class="stat-value">${r.perPalm.mopG} g</div>
+          <div class="stat-note">${r.totalKg.mop} kg total • ${r.bags.mop50} bag(s)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">SSP / Palm</div>
+          <div class="stat-value">${r.perPalm.sspG} g</div>
+          <div class="stat-note">${r.totalKg.ssp} kg total • ${r.bags.ssp50} bag(s)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Urea / Palm</div>
+          <div class="stat-value">${r.perPalm.ureaG} g</div>
+          <div class="stat-note">${r.totalKg.urea} kg total • ${r.bags.urea45} bag(s) @ ₹266.50</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Neem Cake / Palm</div>
+          <div class="stat-value">${r.perPalm.neemCakeG} g</div>
+          <div class="stat-note">${r.totalKg.neemCake} kg total (₹${tempProfile.prices.neemCakeKg}/kg)</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--surface-tint);">
+          <strong style="color:var(--primary);">✅ Smart Bag Purchase Plan (MOP + SSP + Urea)</strong>
+          <table style="margin-top:8px;">
+            <tr><td>MOP (${r.bags.mop50} × 50 kg @ ₹${tempProfile.prices.mop50})</td><td><strong>₹${(r.bags.mop50 * tempProfile.prices.mop50).toLocaleString("en-IN")}</strong></td></tr>
+            <tr><td>SSP ${esc(sspType)} (${r.bags.ssp50} × 50 kg @ ₹${r.sspBagPrice})</td><td><strong>₹${(r.bags.ssp50 * r.sspBagPrice).toLocaleString("en-IN")}</strong></td></tr>
+            <tr><td>Urea (${r.bags.urea45} × 45 kg @ ₹266.50 legal MRP)</td><td><strong>₹${Math.round(r.bags.urea45 * 266.5).toLocaleString("en-IN")}</strong></td></tr>
+            <tr><td><strong>Total 3-Input Bag Bill</strong></td><td><strong>₹${r.bagPurchaseChem.toLocaleString("en-IN")} (₹${r.chemCostPerPalm}/palm)</strong></td></tr>
+          </table>
+          <div class="small muted mt-12">Leftover stored dry for next split: <strong>${r.leftoverKg.mop} kg MOP</strong>, <strong>${r.leftoverKg.ssp} kg SSP</strong>, <strong>${r.leftoverKg.urea} kg Urea</strong>.</div>
+        </div>
+
+        <div style="border:1px solid var(--amber-border);border-radius:12px;padding:14px;background:var(--amber-soft);">
+          <strong style="color:var(--amber);">⚖️ Why MOP + SSP Beats Shop's NPK 10:26:26</strong>
+          <p class="small" style="margin:8px 0;">Your ${r.totalKg.mop} kg MOP delivers <strong>${r.k2oNeededKg} kg pure Potash (K₂O)</strong>.</p>
+          <p class="small" style="margin:6px 0;">To get that exact same Potash from <strong>NPK 10:26:26</strong>, you would need <strong>${r.npk102626Kg} kg</strong>:</p>
+          <ul class="small" style="margin:6px 0;padding-left:18px;">
+            <li>At your shop's ₹${tempProfile.prices.npk102626_50}/bag: <strong>₹${r.npkShopCost.toLocaleString("en-IN")}</strong></li>
+            <li>Even at fair MRP ₹${tempProfile.prices.npkFairMrp}/bag: <strong>₹${r.npkFairCost.toLocaleString("en-IN")}</strong></li>
+          </ul>
+          <p class="small" style="margin:8px 0 0;"><strong>Plain MOP + SSP saves ~₹${r.savingsVsShopNpk.toLocaleString("en-IN")}</strong> vs. shop's 10:26:26 — plus adds free Calcium & Sulphur from SSP!</p>
+        </div>
+      </div>
+
+      <div class="alert-banner alert-green mt-12" style="margin-bottom:0;">
+        <span>💡</span>
+        <div class="small"><strong>Application Tip (${esc(r.stageLabel)} • ${method === "drip" ? "Drip 75% dose" : "Manual Basin"}):</strong> Spread 1–1.5 ft away from cleaned collar on moist soil and water immediately. Split Urea in two halves (e.g., half now, half in 2–3 months) to cut leaching. Don't mix Urea + SSP wet in a bucket beforehand!</div>
+      </div>
+    `;
+  }
+
+  function renderWaterCalc() {
+    const season = document.getElementById("wSeason").value;
+    const soilType = document.getElementById("wSoil").value;
+    const irrigationType = document.getElementById("wMethod").value;
+    const mulchType = document.getElementById("wMulch").value;
+    const r = window.FarmAdvisor.calculateWatering(state.profile, { season, soilType, irrigationType, mulchType });
+
+    document.getElementById("waterResults").innerHTML = `
+      <div class="grid-4 mb-12">
+        <div class="stat-card">
+          <div class="stat-label">Daily / Palm</div>
+          <div class="stat-value">${r.dailyPerPalm} L</div>
+          <div class="stat-note">Target moisture need</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Cycle Interval</div>
+          <div class="stat-value">${r.intervalDays === 1 ? "Daily" : `Every ${r.intervalDays}d`}</div>
+          <div class="stat-note">${r.dripHoursPerDay ? `~${r.dripHoursPerDay} hrs/day (4×4 LPH)` : `${r.litresPerCyclePerPalm} L/palm per watering`}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Farm Total / Cycle</div>
+          <div class="stat-value">${r.totalFarmLitresPerCycle.toLocaleString("en-IN")} L</div>
+          <div class="stat-note">For ${state.profile.activePalms} active palms</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Water Saved</div>
+          <div class="stat-value">${r.waterSavedPct}%</div>
+          <div class="stat-note">vs. unmulched flood basin</div>
+        </div>
+      </div>
+      <div class="alert-banner ${season === "peak_summer" && mulchType === "none" ? "alert-danger" : season === "ne_monsoon" ? "alert-amber" : "alert-green"}" style="margin-bottom:0;">
+        <span>${season === "ne_monsoon" ? "🌧️" : "💧"}</span>
+        <div class="small"><strong>Teacher Advice:</strong> ${esc(r.warning)}</div>
+      </div>
+    `;
+  }
+
+  // --- RENDER: INTEGRATED FARMING ---
+  function renderIntegrated() {
+    const list = window.FARM_DATA.intercrops;
+    const sel = document.getElementById("icSelect");
+    if (!sel.options.length) {
+      sel.innerHTML = list.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+    }
+    renderIntercropSim();
+
+    // Multi-crop tracker & Market Prices
+    renderMarketPrices();
+    if (!Array.isArray(state.crops) || !state.crops.length) {
+      state.crops = deepClone(window.FARM_DATA.defaultCrops || []);
+    }
+    const czList = document.getElementById("cropZonesList");
+    if (czList) {
+      czList.innerHTML = state.crops.map((cr) => `
+        <div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-soft);">
+          <div class="flex-between">
+            <strong style="color:var(--primary);">${esc(cr.name)}</strong>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge badge-${cr.status === "Planned" ? "high" : "good"}">${esc(cr.status)}</span>
+              ${cr.id.startsWith("crop-custom-") ? `<button type="button" class="btn btn-sm btn-ghost" data-del-crop="${esc(cr.id)}" style="color:var(--danger);padding:2px 6px;">✕</button>` : ""}
+            </div>
+          </div>
+          <div class="small muted" style="margin-top:4px;"><strong>Zone:</strong> ${esc(cr.zone)} ${cr.count ? `• ${esc(cr.count)}` : ""}</div>
+          ${cr.nextStep ? `<div class="small" style="margin-top:5px;"><strong>Next:</strong> ${esc(cr.nextStep)}</div>` : ""}
+          ${cr.note ? `<div class="small muted" style="margin-top:3px;">${esc(cr.note)}</div>` : ""}
+        </div>
+      `).join("");
+      czList.querySelectorAll("[data-del-crop]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.crops = state.crops.filter((x) => x.id !== btn.dataset.delCrop);
+          saveState();
+          renderIntegrated();
+          toast("Crop removed");
+        });
+      });
+    }
+
+    // Past intercrops lessons table
+    const picBody = document.getElementById("pastIntercropsBody");
+    if (picBody && window.FARM_DATA.pastIntercrops) {
+      const rows = window.FARM_DATA.pastIntercrops;
+      const totSpent = rows.reduce((s, r) => s + r.spent, 0);
+      const totRet = rows.reduce((s, r) => s + r.returned, 0);
+      picBody.innerHTML = rows.map((r) => {
+        const net = r.returned - r.spent;
+        const pos = net >= 0;
+        return `
+          <tr>
+            <td>${esc(r.year)}</td>
+            <td><strong>${esc(r.crop)}</strong></td>
+            <td>₹${r.spent.toLocaleString("en-IN")}</td>
+            <td>₹${r.returned.toLocaleString("en-IN")}</td>
+            <td style="color:${pos ? "var(--primary)" : "var(--danger)"};font-weight:700;">${pos ? "+" : "−"}₹${Math.abs(net).toLocaleString("en-IN")}</td>
+            <td class="small muted" style="white-space:normal;min-width:190px;">${esc(r.note)}</td>
+          </tr>
+        `;
+      }).join("") + `
+        <tr style="background:${totRet - totSpent >= 0 ? "var(--surface-tint)" : "var(--danger-soft)"};">
+          <td colspan="2"><strong>Total Intercrop Result</strong></td>
+          <td><strong>₹${totSpent.toLocaleString("en-IN")}</strong></td>
+          <td><strong>₹${totRet.toLocaleString("en-IN")}</strong></td>
+          <td style="color:${totRet - totSpent >= 0 ? "var(--primary)" : "var(--danger)"};font-weight:700;"><strong>${totRet - totSpent >= 0 ? "+" : "−"}₹${Math.abs(totRet - totSpent).toLocaleString("en-IN")}</strong></td>
+          <td class="small" style="white-space:normal;"><strong>Net offset vs. ₹2.02L coconut spend (12.4% recovered before bearing!)</strong></td>
+        </tr>
+      `;
+    }
+
+    document.getElementById("intercropCards").innerHTML = list.map((c) => `
+      <div class="card" style="margin-top:0;">
+        <div class="flex-between">
+          <span class="badge badge-${c.remoteScore >= 8 ? "good" : c.remoteScore >= 6 ? "high" : "urgent"}">Remote Score ${c.remoteScore}/10</span>
+          <span class="small muted">${esc(c.category)}</span>
+        </div>
+        <h3 class="card-title" style="margin-top:8px;">${esc(c.name)}</h3>
+        <div class="small muted" style="margin-bottom:8px;"><strong>Stage:</strong> ${esc(c.stageSuitability)}</div>
+        <div class="small" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-bottom:8px;">
+          <div><strong>Time:</strong> ${esc(c.monthsToHarvest)}</div>
+          <div><strong>Water:</strong> ${esc(c.waterNeed)}</div>
+          <div><strong>Est. Cost/Ac:</strong> ₹${c.investmentPerAcre.toLocaleString("en-IN")}</div>
+          <div><strong>Gross/Ac:</strong> ₹${c.revenueLowPerAcre.toLocaleString("en-IN")}–₹${c.revenueHighPerAcre.toLocaleString("en-IN")}</div>
+        </div>
+        <div class="small"><strong>Why:</strong> ${esc(c.pros)}</div>
+        <div class="small muted" style="margin-top:4px;"><strong>Watch out:</strong> ${esc(c.cons)}</div>
+        <div class="tamil-box small" style="margin-top:8px;"><strong>Teacher tip:</strong> ${esc(c.tip)}</div>
+      </div>
+    `).join("");
+  }
+
+  function renderIntercropSim() {
+    const id = document.getElementById("icSelect").value || window.FARM_DATA.intercrops[0].id;
+    const pct = Number(document.getElementById("icPct").value) || 35;
+    document.getElementById("icPctLabel").textContent = `${pct}%`;
+
+    const c = window.FARM_DATA.intercrops.find((x) => x.id === id) || window.FARM_DATA.intercrops[0];
+    const effectiveAcres = (state.profile.areaAcres || 2) * (Math.min(pct, c.spaceShareMax) / 100);
+    const inv = Math.round(c.investmentPerAcre * effectiveAcres);
+    const revLow = Math.round(c.revenueLowPerAcre * effectiveAcres);
+    const revHigh = Math.round(c.revenueHighPerAcre * effectiveAcres);
+    const netLow = revLow - inv;
+    const netHigh = revHigh - inv;
+
+    document.getElementById("icSimOutput").innerHTML = `
+      <div class="grid-4">
+        <div class="stat-card">
+          <div class="stat-label">Effective Area</div>
+          <div class="stat-value">${effectiveAcres.toFixed(2)} ac</div>
+          <div class="stat-note">Capped at ${c.spaceShareMax}% safe canopy share</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Est. Investment</div>
+          <div class="stat-value">₹${inv.toLocaleString("en-IN")}</div>
+          <div class="stat-note">Upfront seed/setup</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Conservative Gross</div>
+          <div class="stat-value">₹${Math.round(revLow / 1000)}k–₹${Math.round(revHigh / 1000)}k</div>
+          <div class="stat-note">${esc(c.monthsToHarvest)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Est. Net Return</div>
+          <div class="stat-value" style="color:${netLow >= 0 ? "var(--primary)" : "var(--amber)"};">₹${Math.round(netLow / 1000)}k–₹${Math.round(netHigh / 1000)}k</div>
+          <div class="stat-note">Remote score: ${c.remoteScore}/10 (${esc(c.remoteLabel)})</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // --- RENDER: WEEDS ---
+  function renderWeeds() {
+    document.getElementById("weedTableBody").innerHTML = window.FARM_DATA.weedMethods.map((w) => {
+      const bCls = w.verdict === "AVOID" ? "badge-critical" : w.verdict.includes("BEST") ? "badge-good" : "badge-high";
+      return `
+        <tr>
+          <td><strong>${esc(w.name)}</strong></td>
+          <td>${esc(w.cost2Acres)}</td>
+          <td>${esc(w.frequency)}</td>
+          <td>${esc(w.soilHealth)}</td>
+          <td>${esc(w.rootSafety)}</td>
+          <td><span class="badge ${bCls}">${esc(w.verdict)}</span></td>
+        </tr>
+      `;
+    }).join("");
+
+    document.getElementById("weedDetails").innerHTML = window.FARM_DATA.weedMethods.map((w) => `
+      <div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-soft);">
+        <strong style="color:${w.verdict === "AVOID" ? "var(--danger)" : "var(--primary)"};">${esc(w.name)}</strong>
+        <p class="small" style="margin:6px 0 0;">${esc(w.why)}</p>
+      </div>
+    `).join("");
+  }
+
+  // --- RENDER: LEARN & PESTS ---
+  function renderLearn() {
+    document.getElementById("lessonsSection").innerHTML = window.FARM_DATA.lessons.map((l) => `
+      <div class="lesson-card">
+        <span class="badge badge-${l.badge === "Urgent Lesson" ? "urgent" : "good"}">${esc(l.badge)}</span>
+        <h2 class="card-title" style="margin-top:8px;font-size:1.2rem;">${esc(l.title)}</h2>
+        <p style="margin:6px 0 10px;color:var(--text-muted);">${esc(l.summary)}</p>
+        <div class="lesson-highlight-grid">
+          ${l.highlights.map((h) => `
+            <div class="lesson-pill"><strong>${esc(h.label)}</strong>${esc(h.text)}</div>
+          `).join("")}
+        </div>
+        <div class="alert-banner alert-green" style="margin:10px 0 8px;">
+          <span>🔍</span><div class="small"><strong>Spot it in the field:</strong> ${esc(l.symptom)}</div>
+        </div>
+        <div class="small"><strong>For your Siranjeevi plot:</strong> ${esc(l.farmNote)}</div>
+        <div class="small" style="margin-top:6px;color:var(--primary);"><strong>Budget Tip:</strong> ${esc(l.budgetTip)}</div>
+      </div>
+    `).join("");
+
+    document.getElementById("pestsSection").innerHTML = window.FARM_DATA.pests.map((pt) => `
+      <div class="lesson-card">
+        <div class="flex-between">
+          <h3 class="card-title" style="margin:0;">${esc(pt.name)}</h3>
+          <span class="badge badge-${pt.severity === "critical" ? "critical" : pt.severity === "high" ? "high" : "medium"}">${esc(pt.severity.toUpperCase())}</span>
+        </div>
+        <div class="small muted" style="margin:4px 0 10px;"><strong>Where to check:</strong> ${esc(pt.where)} • <strong>Est. cost:</strong> ${esc(pt.estCost)}</div>
+        <div class="small"><strong>Signs:</strong> ${esc(pt.signs)}</div>
+        <div class="small" style="margin-top:5px;"><strong>Why it happens:</strong> ${esc(pt.causes)}</div>
+        <div class="grid-2 mt-12">
+          <div class="lesson-pill"><strong>🌿 Budget / Organic Option</strong>${esc(pt.budgetFix)}</div>
+          <div class="lesson-pill"><strong>🧪 Standard Recommended Fix</strong>${esc(pt.standardFix)}</div>
+        </div>
+        <div class="tamil-box small"><strong>தமிழ் (Labour instruction):</strong> ${esc(pt.tamilAction)}</div>
+      </div>
+    `).join("");
+  }
+
+  // --- RENDER: EXPENSES & TAMIL LABOUR SHEET ---
+  function renderExpenses() {
+    const total = state.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const active = Math.max(1, state.profile.activePalms || 160);
+    const perPalm = Math.round(total / active);
+    const setupIds = ["exp-2024-seed", "exp-2024-pipe", "exp-2024-dig", "exp-2024-disc", "exp-2026-shed"];
+    const setupTotal = state.expenses.filter((e) => setupIds.includes(e.id) || e.category === "Capital / Setup" || e.category === "Irrigation").reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const runningTotal = total - setupTotal;
+    const plannedTotal = (state.plannedExpenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+    document.getElementById("expenseStats").innerHTML = `
+      <div class="stat-card">
+        <div class="stat-label">Spent So Far</div>
+        <div class="stat-value">₹${total.toLocaleString("en-IN")}</div>
+        <div class="stat-note">With tomorrow (+₹${plannedTotal.toLocaleString("en-IN")}): <strong>₹${(total + plannedTotal).toLocaleString("en-IN")}</strong></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Setup vs. Running</div>
+        <div class="stat-value" style="font-size:1.18rem;">₹${Math.round(setupTotal / 1000)}k / ₹${Math.round(runningTotal / 1000)}k</div>
+        <div class="stat-note">One-time capital (${Math.round((setupTotal / Math.max(1, total)) * 100)}%) vs. 2.5-yr running</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Cost per Active Palm</div>
+        <div class="stat-value">₹${perPalm}</div>
+        <div class="stat-note">Running only: ₹${Math.round(runningTotal / active)}/palm • ₹${Math.round(total / Math.max(1, state.profile.areaAcres || 2)).toLocaleString("en-IN")}/ac</div>
+      </div>
+    `;
+
+    // Planned tomorrow card
+    const plannedCard = document.getElementById("plannedExpensesCard");
+    const plannedList = document.getElementById("plannedExpensesList");
+    if (plannedCard && plannedList) {
+      const plist = state.plannedExpenses || [];
+      if (!plist.length) {
+        plannedCard.style.display = "none";
+      } else {
+        plannedCard.style.display = "block";
+        plannedList.innerHTML = plist.map((pe) => `
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--border);">
+            <div>
+              <span class="badge badge-high" style="margin-right:6px;">${esc(pe.category)}</span>
+              <strong>${esc(pe.item)}</strong>
+              <div class="small muted">${esc(pe.note)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <strong>₹${Number(pe.amount).toLocaleString("en-IN")}</strong>
+              <button class="btn btn-sm btn-primary" data-pay-plan="${esc(pe.id)}">Mark Paid</button>
+            </div>
+          </div>
+        `).join("");
+        plannedList.querySelectorAll("[data-pay-plan]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = state.plannedExpenses.find((x) => x.id === btn.dataset.payPlan);
+            if (!item) return;
+            state.expenses.push({ ...item, id: "exp-" + Date.now() });
+            state.plannedExpenses = state.plannedExpenses.filter((x) => x.id !== item.id);
+            saveState();
+            renderExpenses();
+            renderToday();
+            toast(`Marked paid: ₹${Number(item.amount).toLocaleString("en-IN")}`);
+          });
+        });
+      }
+    }
+
+    // Category bars
+    const byCat = {};
+    state.expenses.forEach((e) => {
+      byCat[e.category] = (byCat[e.category] || 0) + (Number(e.amount) || 0);
+    });
+    const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    document.getElementById("expenseChart").innerHTML = cats.length
+      ? cats.map(([cat, amt]) => {
+          const pct = total ? Math.round((amt / total) * 100) : 0;
+          return `
+            <div style="margin-bottom:10px;">
+              <div class="flex-between small"><strong>${esc(cat)}</strong><span>₹${amt.toLocaleString("en-IN")} (${pct}%)</span></div>
+              <div class="progress-track" style="height:8px;margin-top:4px;"><div class="progress-fill" style="width:${pct}%;"></div></div>
+            </div>
+          `;
+        }).join("")
+      : `<p class="muted small">No expenses logged yet.</p>`;
+
+    // Table
+    const rows = state.expenses.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    document.getElementById("expenseTableBody").innerHTML = rows.map((e) => `
+      <tr>
+        <td>${esc(e.date)}</td>
+        <td><span class="badge badge-normal">${esc(e.category)}</span></td>
+        <td><strong>${esc(e.item)}</strong>${e.note ? `<div class="small muted">${esc(e.note)}</div>` : ""}</td>
+        <td><strong>₹${Number(e.amount).toLocaleString("en-IN")}</strong></td>
+        <td><button class="btn btn-sm btn-ghost" data-del-exp="${esc(e.id)}" style="color:var(--danger);">✕</button></td>
+      </tr>
+    `).join("");
+
+    document.querySelectorAll("[data-del-exp]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.expenses = state.expenses.filter((x) => x.id !== btn.dataset.delExp);
+        saveState();
+        renderExpenses();
+        renderToday();
+        toast("Expense removed");
+      });
+    });
+
+    renderLabourSheet();
+  }
+
+  function renderLabourSheet() {
+    const picker = document.getElementById("labourTaskPickers");
+    picker.innerHTML = `<div class="chip-row" style="margin-bottom:0;">` + state.checklist.map((t) => {
+      const selected = state.selectedLabourTaskIds.includes(t.id);
+      return `<button type="button" class="chip ${selected ? "active" : ""}" data-ltask="${esc(t.id)}">${esc(t.category)}: ${esc(t.title.slice(0, 34))}${t.title.length > 34 ? "…" : ""}</button>`;
+    }).join("") + `</div>`;
+
+    picker.querySelectorAll("[data-ltask]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.ltask;
+        if (state.selectedLabourTaskIds.includes(id)) {
+          state.selectedLabourTaskIds = state.selectedLabourTaskIds.filter((x) => x !== id);
+        } else {
+          state.selectedLabourTaskIds.push(id);
+        }
+        saveState();
+        renderLabourSheet();
+      });
+    });
+
+    const chosen = state.checklist.filter((t) => state.selectedLabourTaskIds.includes(t.id));
+    const lines = [
+      `🌴 தென்னை தோட்ட வேலை விவரம் (${new Date().toLocaleDateString("en-IN")})`,
+      `(${state.profile.activePalms} active Siranjeevi palms — 2 acres)`,
+      ""
+    ];
+    chosen.forEach((t, i) => {
+      lines.push(`${i + 1}. ${t.tamil}`);
+      lines.push(`   [EN: ${t.title}]`);
+      lines.push("");
+    });
+    lines.push("📸 வேலை முடிந்ததும் மர அடிப்பகுதி, குருத்து, பாத்தி ஈரப்பதம் — 3 புகைப்படம் வாட்ஸ்அப்பில் அனுப்பவும்.");
+    document.getElementById("labourPreview").value = lines.join("\n");
+  }
+
+  // --- RENDER: SETTINGS ---
+  function renderSettings() {
+    const p = state.profile;
+    document.getElementById("pActive").value = p.activePalms;
+    document.getElementById("pInactive").value = p.inactivePalms;
+    document.getElementById("pPlanted").value = p.plantedDate;
+    document.getElementById("pVisitDay").value = p.visitDayOfMonth;
+    document.getElementById("pSoil").value = p.soilType;
+    document.getElementById("pIrr").value = p.irrigationType;
+    document.getElementById("pMulch").value = p.mulchType;
+    document.getElementById("pMopPrice").value = p.prices.mop50;
+    document.getElementById("pSspPowder").value = p.prices.ssp50Powder;
+    document.getElementById("pSspGran").value = p.prices.ssp50Granulated;
+    document.getElementById("pNeemKg").value = p.prices.neemCakeKg;
+    document.getElementById("pShopNpk").value = p.prices.npk102626_50;
+
+    document.getElementById("historyList").innerHTML = (p.history || []).map((h) => `
+      <div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.88rem;">
+        <div style="min-width:92px;color:var(--text-soft);font-weight:600;">${esc(h.date)}</div>
+        <div><span class="badge badge-normal" style="margin-right:6px;">${esc(h.tag)}</span>${esc(h.text)}</div>
+      </div>
+    `).join("");
+  }
+
+  // --- BIND ALL EVENTS ---
+  function bindEvents() {
+    bindNav();
+
+    // Calendar exports
+    const exportCal = () => {
+      window.CalendarExporter.downloadICS(state.profile);
+      toast("Downloaded .ics! Open it to add reminders to Google/Phone Calendar.");
+    };
+    document.getElementById("btnExportCalendar").addEventListener("click", exportCal);
+    document.getElementById("btnExportCalendar2").addEventListener("click", exportCal);
+
+    // Tree map filters, search, modal & photo upload
+    document.querySelectorAll("#treeFilterChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#treeFilterChips .chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        treeFilter = chip.dataset.tfilter;
+        renderTrees();
+      });
+    });
+    document.getElementById("treeSearchInput").addEventListener("input", () => renderTrees());
+    document.getElementById("btnCopyFlaggedTamil").addEventListener("click", () => {
+      const flagged = (state.trees || []).filter((t) => t.status !== "healthy" || (t.issues || []).length);
+      if (!flagged.length) {
+        toast("No flagged trees yet — tap a palm to tag it first!");
+        return;
+      }
+      const msg = "🌴 கவனிக்க வேண்டிய தென்னை மரங்கள் (Tag List):\n\n" + flagged.map(formatTreeTamil).join("\n");
+      copyText(msg, `Copied ${flagged.length} flagged tree(s) for WhatsApp!`);
+    });
+    document.getElementById("tmClose").addEventListener("click", () => {
+      document.getElementById("treeModal").style.display = "none";
+    });
+    document.getElementById("treeModal").addEventListener("click", (e) => {
+      if (e.target.id === "treeModal") document.getElementById("treeModal").style.display = "none";
+    });
+    document.getElementById("tmSave").addEventListener("click", () => {
+      const t = state.trees.find((x) => x.id === activeTreeId);
+      if (!t) return;
+      t.status = document.getElementById("tmStatus").value;
+      t.customTag = document.getElementById("tmCustomTag").value.trim();
+      t.notes = document.getElementById("tmNotes").value.trim();
+      t.issues = Array.from(document.querySelectorAll("#tmIssueChips .chip.active")).map((c) => c.dataset.issue);
+      t.updatedAt = new Date().toISOString().slice(0, 10);
+      saveState();
+      renderTrees();
+      document.getElementById("treeModal").style.display = "none";
+      toast(`${t.id} updated!`);
+    });
+    document.getElementById("tmCopyTamil").addEventListener("click", () => {
+      const t = state.trees.find((x) => x.id === activeTreeId);
+      if (!t) return;
+      copyText(`🌴 ${formatTreeTamil(t)}\n📸 முடிந்ததும் புகைப்படம் அனுப்பவும்.`, `${t.id} Tamil task copied!`);
+    });
+    document.getElementById("tmPhotoInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !activeTreeId) return;
+      try {
+        const dataUrl = await compressImageFile(file, 900, 0.72);
+        const caption = document.getElementById("tmPhotoCaption").value.trim();
+        await PhotoDB.add({
+          id: `${activeTreeId}-${Date.now()}`,
+          treeId: activeTreeId,
+          date: new Date().toISOString().slice(0, 10),
+          caption,
+          dataUrl
+        });
+        document.getElementById("tmPhotoCaption").value = "";
+        await renderModalPhotos(activeTreeId);
+        renderTrees();
+        toast(`Photo saved to ${activeTreeId}!`);
+      } catch (err) {
+        toast("Could not save photo — try another image.");
+      }
+      e.target.value = "";
+    });
+
+    // Copy urgent Tamil tasks
+    document.getElementById("btnCopyUrgentTamil").addEventListener("click", () => {
+      const urg = state.checklist.filter((t) => !t.done && (t.priority === "urgent" || t.priority === "high"));
+      const msg = "🌴 அவசர தென்னை வேலைகள்:\n\n" + urg.map((t, i) => `${i + 1}. ${t.tamil}`).join("\n\n");
+      copyText(msg, "Urgent Tamil instructions copied for WhatsApp!");
+    });
+
+    // Task filter chips
+    document.querySelectorAll("#taskFilterChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#taskFilterChips .chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        state.taskFilter = chip.dataset.filter;
+        renderChecklist();
+      });
+    });
+
+    // Quick ask chips & Chat form
+    document.querySelectorAll("#quickAskChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => submitQuestion(chip.dataset.q));
+    });
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      submitQuestion(input.value);
+      input.value = "";
+    });
+    document.getElementById("btnClearChat").addEventListener("click", () => {
+      state.chat = defaultState().chat;
+      saveState();
+      renderChat();
+      toast("Chat reset");
+    });
+
+    // Reverse stock fertilizer calculator
+    ["stkNeem", "stkMop", "stkSsp", "stkUrea"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", renderStockCalc);
+        el.addEventListener("change", renderStockCalc);
+      }
+    });
+
+    // Reset market prices button
+    const btnResetMp = document.getElementById("btnResetMarketPrices");
+    if (btnResetMp) {
+      btnResetMp.addEventListener("click", () => {
+        state.marketPrices = deepClone(window.FARM_DATA.defaultMarketPrices || []);
+        saveState();
+        renderMarketPrices();
+        toast("Market prices reset to Dec 2026 snapshot");
+      });
+    }
+
+    // Calculators live change
+    ["calcPalms", "calcBudgetMode", "calcMethod", "calcSspType"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", renderFertilizerCalc);
+      document.getElementById(id).addEventListener("change", renderFertilizerCalc);
+    });
+    ["wSeason", "wSoil", "wMethod", "wMulch"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", renderWaterCalc);
+    });
+
+    // Add multi-crop zone form
+    document.getElementById("addCropForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!Array.isArray(state.crops)) state.crops = deepClone(window.FARM_DATA.defaultCrops || []);
+      state.crops.push({
+        id: "crop-custom-" + Date.now(),
+        name: document.getElementById("ncName").value.trim(),
+        zone: document.getElementById("ncZone").value.trim(),
+        count: document.getElementById("ncCount").value.trim(),
+        status: document.getElementById("ncStatus").value,
+        nextStep: document.getElementById("ncStep").value.trim(),
+        note: ""
+      });
+      saveState();
+      e.target.reset();
+      renderIntegrated();
+      toast("New crop added to farm!");
+    });
+
+    // Integrated simulator
+    document.getElementById("icSelect").addEventListener("change", renderIntercropSim);
+    document.getElementById("icPct").addEventListener("input", renderIntercropSim);
+
+    // Learn switch
+    document.querySelectorAll("#learnSwitchChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#learnSwitchChips .chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        const mode = chip.dataset.learn;
+        document.getElementById("lessonsSection").style.display = mode === "lessons" ? "block" : "none";
+        document.getElementById("pestsSection").style.display = mode === "pests" ? "block" : "none";
+      });
+    });
+
+    // Expense form
+    document.getElementById("expDate").value = new Date().toISOString().slice(0, 10);
+    document.getElementById("expenseForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.expenses.push({
+        id: "exp-" + Date.now(),
+        date: document.getElementById("expDate").value,
+        category: document.getElementById("expCat").value,
+        item: document.getElementById("expItem").value.trim(),
+        amount: Number(document.getElementById("expAmount").value) || 0,
+        note: document.getElementById("expNote").value.trim()
+      });
+      saveState();
+      e.target.reset();
+      document.getElementById("expDate").value = new Date().toISOString().slice(0, 10);
+      renderExpenses();
+      renderToday();
+      toast("Expense saved!");
+    });
+
+    // Copy Labour Sheet
+    document.getElementById("btnCopyLabourMsg").addEventListener("click", () => {
+      copyText(document.getElementById("labourPreview").value, "WhatsApp Tamil labour message copied!");
+    });
+
+    // Save Profile
+    document.getElementById("profileForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const p = state.profile;
+      p.activePalms = Math.max(1, Number(document.getElementById("pActive").value) || 160);
+      p.inactivePalms = Math.max(0, Number(document.getElementById("pInactive").value) || 0);
+      p.plantedDate = document.getElementById("pPlanted").value || p.plantedDate;
+      p.visitDayOfMonth = Math.min(28, Math.max(1, Number(document.getElementById("pVisitDay").value) || 28));
+      p.soilType = document.getElementById("pSoil").value;
+      p.irrigationType = document.getElementById("pIrr").value;
+      p.mulchType = document.getElementById("pMulch").value;
+      p.prices.mop50 = Number(document.getElementById("pMopPrice").value) || 2200;
+      p.prices.ssp50Powder = Number(document.getElementById("pSspPowder").value) || 450;
+      p.prices.ssp50Granulated = Number(document.getElementById("pSspGran").value) || 750;
+      p.prices.neemCakeKg = Number(document.getElementById("pNeemKg").value) || 40;
+      p.prices.npk102626_50 = Number(document.getElementById("pShopNpk").value) || 2500;
+      saveState();
+      syncCalcInputsFromProfile();
+      renderToday();
+      renderFertilizerCalc();
+      renderWaterCalc();
+      renderExpenses();
+      toast("Farm profile & MRPs updated!");
+    });
+
+    // Backup JSON
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `vignesh-farm-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Backup exported!");
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported.profile) throw new Error("Invalid");
+          state = imported;
+          saveState();
+          initRender();
+          toast("Backup restored!");
+        } catch (err) {
+          toast("Could not read backup file.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btnResetData").addEventListener("click", () => {
+      if (!confirm("Reset all checklist progress, expenses, chat, and profile edits back to default?")) return;
+      state = defaultState();
+      saveState();
+      initRender();
+      toast("Reset to default farm profile");
+    });
+  }
+
+  function initRender() {
+    if (!Array.isArray(state.trees) || !state.trees.length) {
+      state.trees = generateDefaultTrees(state.profile.totalPlanted || 170, 17);
+    }
+    syncCalcInputsFromProfile();
+    renderToday();
+    renderTrees();
+    renderChat();
+    renderTriage();
+    renderFertilizerCalc();
+    renderWaterCalc();
+    renderIntegrated();
+    renderWeeds();
+    renderLearn();
+    renderExpenses();
+    renderSettings();
+  }
+
+  // Register Service Worker only on http/https (avoid file:// console errors)
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  bindEvents();
+  initRender();
+})();
