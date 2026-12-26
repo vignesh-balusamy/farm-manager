@@ -41,7 +41,7 @@ window.CalendarExporter = {
     return d;
   },
 
-  buildEvents(profile) {
+  buildEvents(profile, customTasks = []) {
     const now = new Date();
     const visitDay = Math.min(Math.max(parseInt(profile.visitDayOfMonth, 10) || 28, 1), 28);
     const active = profile.activePalms || 160;
@@ -104,6 +104,21 @@ window.CalendarExporter = {
       alarmHoursBefore: 24
     });
 
+    // 1c. User-Added Custom Reminders & Plans (with dueDate)
+    (customTasks || []).forEach((t) => {
+      if (!t.dueDate || t.done) return;
+      const parts = String(t.dueDate).split("-").map(Number);
+      if (parts.length !== 3 || !parts[0]) return;
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      events.push({
+        uid: `${t.id || "custom-" + Date.now()}@farmmanager`,
+        date: dt,
+        summary: `[${String(t.category || "Farm").toUpperCase()}] ${t.title}`,
+        description: [t.steps || "", t.tamil ? `Tamil: ${t.tamil}` : ""].filter(Boolean).join("\n"),
+        alarmHoursBefore: 24
+      });
+    });
+
     // 2. 12 Monthly Farm Visit Checklists
     const plans = window.FARM_DATA.seasonalPlan;
     for (let m = 0; m < 12; m++) {
@@ -145,8 +160,8 @@ window.CalendarExporter = {
     return events;
   },
 
-  generateICS(profile) {
-    const events = this.buildEvents(profile);
+  generateICS(profile, customTasks = []) {
+    const events = this.buildEvents(profile, customTasks);
     const stamp = this.fmtTimestamp(new Date());
     const lines = [
       "BEGIN:VCALENDAR",
@@ -180,8 +195,8 @@ window.CalendarExporter = {
     return lines.join("\r\n");
   },
 
-  downloadICS(profile) {
-    const content = this.generateICS(profile);
+  downloadICS(profile, customTasks = []) {
+    const content = this.generateICS(profile, customTasks);
     const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

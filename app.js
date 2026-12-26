@@ -629,14 +629,16 @@
             <div class="task-meta">
               <span class="badge badge-${esc(t.priority)}">${esc(t.priority.toUpperCase())}</span>
               <span>• ${esc(t.category)}</span>
+              ${t.dueDate ? `<span>• 📅 ${esc(t.dueDate)}</span>` : ""}
               <span>• ${esc(t.who)}</span>
               <span>• ${esc(t.costNote)}</span>
               ${t.done && t.doneDate ? `<span>• Done ${esc(t.doneDate)}</span>` : ""}
+              ${String(t.id || "").startsWith("chk-custom-") ? `<button type="button" class="btn btn-sm btn-ghost" data-del-task="${esc(t.id)}" style="color:var(--danger);padding:1px 6px;margin-left:auto;">Delete</button>` : ""}
             </div>
             <div class="task-details">
-              <div><strong>Why:</strong> ${esc(t.why)}</div>
-              <div style="margin-top:4px;"><strong>How:</strong> ${esc(t.steps)}</div>
-              <div class="tamil-box"><strong>தமிழ் (Labour):</strong> ${esc(t.tamil)}</div>
+              ${t.why ? `<div><strong>Why:</strong> ${esc(t.why)}</div>` : ""}
+              ${t.steps ? `<div style="margin-top:4px;"><strong>How:</strong> ${esc(t.steps)}</div>` : ""}
+              ${t.tamil ? `<div class="tamil-box"><strong>தமிழ் (Labour):</strong> ${esc(t.tamil)}</div>` : ""}
             </div>
           </div>
         </div>
@@ -651,6 +653,17 @@
         task.doneDate = cb.checked ? new Date().toISOString().slice(0, 10) : "";
         saveState();
         renderToday();
+      });
+    });
+
+    container.querySelectorAll("[data-del-task]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.checklist = state.checklist.filter((x) => x.id !== btn.dataset.delTask);
+        state.selectedLabourTaskIds = (state.selectedLabourTaskIds || []).filter((id) => id !== btn.dataset.delTask);
+        saveState();
+        renderToday();
+        renderLabourSheet();
+        toast("Reminder deleted");
       });
     });
   }
@@ -1290,10 +1303,41 @@
   function bindEvents() {
     bindNav();
 
-    // Calendar exports
+    // Add custom reminder / plan form
+    const addTaskForm = document.getElementById("addTaskForm");
+    if (addTaskForm) {
+      addTaskForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = document.getElementById("ntTitle").value.trim();
+        if (!title) return;
+        const dueDate = document.getElementById("ntDate").value;
+        state.checklist.unshift({
+          id: "chk-custom-" + Date.now(),
+          priority: document.getElementById("ntPriority").value,
+          category: document.getElementById("ntCat").value,
+          title,
+          dueDate,
+          who: dueDate ? `Due ${dueDate}` : "Custom plan",
+          costNote: "Your note",
+          why: "",
+          steps: document.getElementById("ntNotes").value.trim(),
+          tamil: document.getElementById("ntTamil").value.trim(),
+          done: false,
+          doneDate: ""
+        });
+        saveState();
+        e.target.reset();
+        renderToday();
+        renderLabourSheet();
+        toast(dueDate ? `Reminder saved for ${dueDate} (included in .ics export)!` : "Custom plan added!");
+      });
+    }
+
+    // Calendar exports (includes custom reminders with target dates!)
     const exportCal = () => {
-      window.CalendarExporter.downloadICS(state.profile);
-      toast("Downloaded .ics! Open it to add reminders to Google/Phone Calendar.");
+      const customWithDates = (state.checklist || []).filter((t) => String(t.id || "").startsWith("chk-custom-") && t.dueDate && !t.done);
+      window.CalendarExporter.downloadICS(state.profile, customWithDates);
+      toast(`Downloaded .ics (${customWithDates.length ? `+${customWithDates.length} custom reminder(s)` : "all farm reminders"})!`);
     };
     document.getElementById("btnExportCalendar").addEventListener("click", exportCal);
     document.getElementById("btnExportCalendar2").addEventListener("click", exportCal);
