@@ -62,8 +62,8 @@ window.FARM_DATA = {
     rows: 15,
     cols: 12,
     westExtraCol: 12,
-    westExtraStartRow: 5,
-    mainGate: { row: 4, col: 12, label: "Main Gate (West)" },
+    westExtraStartRow: 4,
+    mainGate: { row: 3, col: 12, label: "Main Gate (West)" },
     shedCells: ["R5-C7", "R5-C8"],
     unplantedCells: ["R5-C9", "R5-C10"],
     noPlantCells: ["R14-C11", "R14-C12"],
@@ -76,8 +76,8 @@ window.FARM_DATA = {
       "R4-C3": { icon: "⚡", label: "Pole", badge: "Power Pole & Motor Panel", note: "Overhead power line pole & motor starter panel near R4-C3. Keep fronds/branches trimmed well away from live lines and check panel weatherproofing." }
     },
     notes: [
-      "Grid follows your paper sketch: 11 main cols (C1 East → C11 West) + West Fence extra column (C12 from R5 to R15) × 15 rows (R1 North → R15 South).",
-      "Main Gate sits on the West fence jog between Row 3 & Row 4 (above C12).",
+      "Grid follows your paper sketch: 11 main cols (C1 East → C11 West) + West Fence extra column (C12 from R4 to R15) × 15 rows (R1 North → R15 South).",
+      "Main Gate sits on the West fence jog at R3 (next to R3-C11, just North of R4-C12).",
       "West Fence Border: 1 row of Mahogany planted 2 ft from West fence with 8 ft spacing.",
       "South Fence Border: 1 row of Mahogany planted 2 ft from South fence with 8 ft spacing, offset/diagonal to the Row 15 Jackfruit row.",
       "Steel-roof SHED sits on Row 5, Cols 7–8 (no side walls/floor yet — keep bags on a pallet + tarp).",

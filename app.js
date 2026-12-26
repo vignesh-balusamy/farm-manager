@@ -1,6 +1,6 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v13";
+  const STORAGE_KEY = "vignesh_farm_state_v14";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -23,7 +23,7 @@
   }
 
   function generateDefaultTrees() {
-    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 12, westExtraCol: 12, westExtraStartRow: 5, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyCells: ["R14-C6"], jackfruitRow: 15, elevatedHardSoilRow: 14 };
+    const layout = window.FARM_DATA.farmMapLayout || { rows: 15, cols: 12, westExtraCol: 12, westExtraStartRow: 4, shedCells: [], unplantedCells: [], noPlantCells: [], mahoganyCells: ["R14-C6"], jackfruitRow: 15, elevatedHardSoilRow: 14 };
     const shedSet = new Set(layout.shedCells || []);
     const unplantedSet = new Set(layout.unplantedCells || []);
     const noPlantSet = new Set(layout.noPlantCells || []);
@@ -381,7 +381,7 @@
       grid.classList.add("entrance-view");
       if (subEl) subEl.innerHTML = `<strong>Entrance View (Gate Side):</strong> Stand at the West Gate looking East — <strong>North (R1) ← Left</strong> · <strong>South (R15 Jackfruit) → Right</strong> · <strong>Gate ↓ Bottom</strong>.`;
       if (compTop) compTop.innerHTML = `<span>← North (Row 1)</span><span>↑ Straight Ahead: East (Col 1)</span><span>South (Row 15 Jackfruit) →</span>`;
-      if (compBot) compBot.innerHTML = `<span>🚪 West Gate (R3–R4)</span><span>↓ Closest to You: West Fence (Col 12, R5–R15)</span><span>SW: No Plant (R14-C11/12)</span>`;
+      if (compBot) compBot.innerHTML = `<span>🚪 West Gate (R3)</span><span>↓ Closest to You: West Fence (Col 12, R4–R15)</span><span>SW: No Plant (R14-C11/12)</span>`;
 
       // Header row: Col label | R1..R15 | South Fence
       parts.push(`<div class="map-hdr" style="font-size:0.65rem;">East→W</div>`);
@@ -402,9 +402,7 @@
         for (let r = 1; r <= layout.rows; r++) {
           if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
             if (r === 3) {
-              parts.push(`<div class="map-special" style="grid-column: 4 / span 2;background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);font-size:0.66rem;">🚪 MAIN GATE (R3–R4)<br/><span style="font-size:0.56rem;opacity:0.85;">YOU ENTER HERE ↑</span></div>`);
-            } else if (r === 4) {
-              // Covered by spanning Main Gate
+              parts.push(`<div class="map-special" style="background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);font-size:0.62rem;">🚪 GATE<br/><span style="font-size:0.52rem;opacity:0.85;">R3–R4 ↑</span></div>`);
             } else {
               parts.push(`<div class="map-outside">—</div>`);
             }
@@ -446,9 +444,7 @@
         for (let c = layout.cols; c >= 1; c--) {
           if (c === layout.westExtraCol && r < layout.westExtraStartRow) {
             if (r === 3) {
-              parts.push(`<div class="map-special" style="grid-column: 3;grid-row: 4 / span 2;background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);">🚪<br/>MAIN<br/>GATE<br/><span style="font-size:0.56rem;opacity:0.85;">R3–R4</span></div>`);
-            } else if (r === 4) {
-              // Covered by spanning Main Gate
+              parts.push(`<div class="map-special" style="background:var(--amber-soft);border:2px solid var(--amber-border);color:var(--amber);font-size:0.62rem;">🚪<br/>GATE<br/><span style="font-size:0.52rem;opacity:0.85;">R3–R4</span></div>`);
             } else {
               parts.push(`<div class="map-outside">—</div>`);
             }
