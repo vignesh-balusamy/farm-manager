@@ -854,10 +854,23 @@ tr:last-child td {
 
 .farm-map-grid {
   display: grid;
-  grid-template-columns: 46px repeat(12, minmax(54px, 1fr)) 36px;
+  grid-template-columns: 28px 46px repeat(12, minmax(54px, 1fr)) 36px;
   gap: 5px;
-  min-width: 820px;
+  min-width: 854px;
   align-items: stretch;
+}
+
+.map-west-fence {
+  grid-column: 1;
+  grid-row: 6 / span 11;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 3px;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
 }
 
 .map-outside {

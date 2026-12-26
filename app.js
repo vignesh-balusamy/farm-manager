@@ -342,14 +342,22 @@
     };
 
     const parts = [];
-    // Column headers: West (11) → East (1)
+    // Column headers: West Fence Strip + West (12) → East (1)
+    parts.push(`<div class="map-hdr" style="font-size:0.62rem;">Fence</div>`);
     parts.push(`<div class="map-hdr">West</div>`);
     for (let c = layout.cols; c >= 1; c--) {
       parts.push(`<div class="map-hdr">C${c}</div>`);
     }
     parts.push(`<div class="map-hdr">East</div>`);
 
+    // Vertical West Fencing Row strip spanning R5 to R15 (matching South Fencing Row)
+    parts.push(`<div class="map-fence-bar map-west-fence">🪵 WEST FENCING ROW: Mahogany — 2 ft from fence, 8 ft gap (R5–R15)</div>`);
+
     for (let r = 1; r <= layout.rows; r++) {
+      // Empty spacer in column 1 for R1–R4 (above West fence jog)
+      if (r < (layout.westExtraStartRow || 5)) {
+        parts.push(`<div></div>`);
+      }
       // West border label (Main Gate at R3–R4!)
       if (r === 3 || r === 4) {
         parts.push(`<div class="map-row-lbl gate-lbl">🚪<br/>GATE</div>`);
