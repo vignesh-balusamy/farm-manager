@@ -933,6 +933,30 @@ tr:last-child td {
   box-shadow: inset 0 -3px 0 #8A6D3B;
 }
 
+.map-landmark {
+  box-shadow: inset 0 3px 0 #2678B2;
+}
+
+.map-landmark-power {
+  box-shadow: inset 0 3px 0 #D98B24;
+}
+
+.lm-chip {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(38, 120, 178, 0.14);
+  color: #17547E;
+}
+
+.lm-chip.power {
+  background: rgba(217, 139, 36, 0.18);
+  color: #824B08;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

@@ -1,6 +1,6 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v6";
+  const STORAGE_KEY = "vignesh_farm_state_v7";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -167,7 +167,7 @@
         {
           role: "bot",
           response: {
-            title: "Welcome! I'm Vignesh's Farming Assistant — your Siranjeevi Farm Teacher",
+            title: "Welcome! I'm Vignesh's Farm Manager — your Operations & Agronomy Guide",
             answer: "I already know your **2-acre Peravurani plot** (160 active Siranjeevi palms planted July 2024 as 6-month saplings at **25×25 ft** spacing, 2024 maize + 2025 groundnut history, and current termite/beetle/mud-collar issues).",
             why: "Ask me anything directly in plain English — like a real agronomy mentor. Start with **'Why potash?'**, **'Termites & mud collar'**, **'Urea ₹500 check'**, **'Watering plan'**, or **'Best extra income'**.",
             steps: [],
@@ -368,11 +368,15 @@
         if (pCount) subParts.push(`📷${pCount}`);
         const sub = subParts.join(" ") || (r === layout.mahoganyRow ? "Mah." : t && t.status === "dead" ? "×" : "OK");
         const dimStyle = visible ? "" : "opacity:0.22;";
+        const lm = layout.landmarks && layout.landmarks[id];
+        const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
+        const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
 
         parts.push(`
-          <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${r === layout.mahoganyRow ? "map-mahogany" : ""}" style="${dimStyle}" data-tree-id="${esc(id)}">
+          <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${r === layout.mahoganyRow ? "map-mahogany" : ""} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${lm ? esc(lm.note) : esc(id)}">
             ${esc(id)}
             <span class="tree-tile-sub">${esc(sub)}</span>
+            ${lmBadge}
           </button>
         `);
       }
@@ -402,7 +406,8 @@
     if (!t) return;
 
     document.getElementById("tmTitle").textContent = t.id;
-    document.getElementById("tmSubtitle").textContent = `Row ${t.row} • Palm ${t.pos}${t.updatedAt ? ` • Updated ${t.updatedAt}` : ""}`;
+    const lm = window.FARM_DATA.farmMapLayout && window.FARM_DATA.farmMapLayout.landmarks && window.FARM_DATA.farmMapLayout.landmarks[t.id];
+    document.getElementById("tmSubtitle").textContent = `Row ${t.row} • Col ${t.col || t.pos}${lm ? ` • ${lm.icon} ${lm.badge}` : ""}${t.updatedAt ? ` • Updated ${t.updatedAt}` : ""}`;
     document.getElementById("tmStatus").value = t.status || "healthy";
     document.getElementById("tmCustomTag").value = t.customTag || "";
     document.getElementById("tmNotes").value = t.notes || "";

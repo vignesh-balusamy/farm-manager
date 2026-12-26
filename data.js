@@ -66,11 +66,16 @@ window.FARM_DATA = {
     unplantedCells: ["R5-C8", "R5-C9"],
     noPlantCells: ["R14-C10", "R14-C11"],
     mahoganyRow: 14,
+    landmarks: {
+      "R5-C2": { icon: "💧", label: "Bore", badge: "Borewell", note: "Borewell located near R5-C2. Inspect suction/discharge leaks & pressure on every visit." },
+      "R4-C3": { icon: "⚡", label: "Pole", badge: "Power Pole & Motor Panel", note: "Overhead power line pole & motor starter panel near R4-C3. Keep fronds/branches trimmed well away from live lines and check panel weatherproofing." }
+    },
     notes: [
       "Grid follows your paper sketch: 11 columns (Col 1 East → Col 11 West) × 15 rows (Row 1 North → Row 15 South).",
       "Main Gate is on the West border between Row 3 & Row 4 (Col 11 side).",
       "Steel-roof SHED sits across Rows 4–5, Cols 6–7 (no side walls/floor yet — keep bags on a pallet + tarp).",
       "Row 5, Cols 8 & 9 (just West of shed) are marked 'Not planted'.",
+      "Borewell is near R5-C2; Power Line Pole & Motor Panel Board are near R4-C3.",
       "South-West corner (Row 14, Cols 10–11) is marked 'No plant'.",
       "Row 14 (South side) is marked for Mahogany replacement as palms are not growing well."
     ]
