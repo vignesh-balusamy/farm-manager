@@ -433,6 +433,18 @@ window.FARM_DATA = {
       tamilAction: "வெள்ளை ஈக்கு கடுமையான பூச்சிக்கொல்லி அடிக்க வேண்டாம். மஞ்சள் ஒட்டும் அட்டைகள் கட்டி, வேப்ப எண்ணெய் அல்லது தண்ணீர் பீய்ச்சி அடிக்கவும்."
     },
     {
+      id: "pest-peacock",
+      name: "Peacocks & Birds (மயில் / பறவைகள் — Protected!)",
+      severity: "medium",
+      where: "Intercrops, Tender Moringa, Groundnut & Pulses",
+      signs: "5–8 peacocks foraging whenever humans leave; freshly dug-up seeds, pecked young sprouts, broken tender moringa shoots, torn leaves.",
+      causes: "Quiet farm between monthly visits + nearby tree/border cover + attractive food crops (groundnut, maize, pulses, tender seedlings).",
+      budgetFix: "STRICTLY HUMANE & LEGAL (Schedule I protected!): (1) Reflective metallic ribbon / old CDs hung on strings across rows (flickers in wind); (2) 1–2 motion/wind scarecrows moved every 10–15 days + coloured saree strips; (3) Temporary shade-net / thorn twig guard around young PKM-1 Moringa seedlings until 3 ft tall; (4) Pick peacock-proof intercrops (Turmeric, Ginger, Sesame, Banana, Fodder, Jackfruit, Mahogany).",
+      standardFix: "Solar-powered ultrasonic / flashing LED bird repeller OR sound cannon (only if neighbours agree) + irregular daily human check-in walk by local helper.",
+      estCost: "₹300–₹1,200 (reflective tape + saree strips + seedling guards)",
+      tamilAction: "மயில் பாதுகாக்கப்பட்ட தேசியப் பறவை — எந்த தீங்கும் செய்யக் கூடாது! வரிசையில் பளபளக்கும் ரிப்பன், பழைய CD, காற்றில் அசையும் சீலைகள் கட்டவும். இளம் முருங்கை கன்றுகளுக்கு வலை/முள் பாதுகாப்பு வைக்கவும்."
+    },
+    {
       id: "def-nutrients",
       name: "Nutrient Deficiencies (K / N / Mg / Boron)",
       severity: "medium",

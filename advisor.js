@@ -419,6 +419,24 @@ window.FarmAdvisor = {
       };
     }
 
+    // 5c. Peacock / Bird Deterrence (Legal, Humane, Crop-Smart!)
+    if (/(peacock|mayil|மயில்|bird|crow|parrot|pigeon|paravai|பறவை|scarecrow)/.test(q)) {
+      return {
+        title: "Peacock & Bird Control (5–8 Peacocks — 100% Legal & Humane)",
+        answer: "**Important legal note first:** Peacocks (*மயில்*) are **Schedule I protected** under India's Wildlife Protection Act, 1972 — **never harm, trap, or poison them** (severe penalty!). Since they visit whenever the farm is quiet, use **visual movement + seedling guards + smart crop choice**.",
+        why: "5–8 peacocks can wipe out newly sown **groundnut, maize, black gram/green gram sprouts, and tender PKM-1 moringa shoots** in just 2–3 quiet mornings. Good news: they **do NOT damage established 2.5–3 yr coconut palms!**",
+        steps: [
+          "**Reflective bird tape / old CDs:** String shiny holographic ribbon (or old CDs) **3–4 ft above ground** diagonally across open corridors — flashes in sunlight & buzzes slightly in Thanjavur wind (costs ~₹300–₹500).",
+          "**Moveable scarecrow + saree strips:** Hang 2–3 bright fluttering saree/plastic strips on poles and ask your worker to **shift their spot every 10–15 days** (peacocks get used to anything that never moves!).",
+          "**Guard your NE-row PKM-1 Moringa seedlings:** Wrap a simple **1.5–2 ft chicken-mesh / dry thorn / green shade-net ring** around each young seedling until it reaches **~3 ft tall**.",
+          "**Smart crop selection:** If you don't want daily guarding, favour **peacock-resistant crops** — **Turmeric, Ginger, Banana, Fodder grass, Sesame (less preferred once grown), Jackfruit, and Mahogany** — and avoid broadcasting bare pulses/groundnut without bird tape during the first 25 days!"
+        ],
+        budget: "**₹300–₹800 total** for reflective bird ribbon + temporary seedling guards + moving cloth strips beats losing ₹5,000+ of pulse seeds or moringa seedlings.",
+        avoid: "NEVER use poison bait, traps, air guns, or firecrackers near overhead power lines/dry fronds — illegal and dangerous! Also don't rely on one static scarecrow left in the same spot for months.",
+        tamil: "மயில் பாதுகாக்கப்பட்ட பறவை — எந்தத் தீங்கும் செய்யக் கூடாது! காற்றில் அசையும் பளபளக்கும் ரிப்பன், பழைய CD மற்றும் வண்ணத் துணிகளைக் கட்டி 10–15 நாட்களுக்கு ஒருமுறை இடம் மாற்றவும். இளம் முருங்கை கன்றுகளுக்கு வலை/முள் பாதுகாப்பு வைக்கவும்."
+      };
+    }
+
     // 6. Integrated farming / intercrop / extra income
     if (/(intercrop|integrat|income|money|profit|banana|turmeric|pulse|black gram|cowpea|honey|bee|goat|chicken|moringa|fodder|earn)/.test(q)) {
       return {
