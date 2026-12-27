@@ -1816,8 +1816,12 @@
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const u = (document.getElementById("loginUser").value || "").trim().toLowerCase();
-        const p = document.getElementById("loginPass").value || "";
+        const p = (document.getElementById("loginPass").value || "").trim();
         const err = document.getElementById("loginError");
+        if (!window.crypto || !window.crypto.subtle) {
+          if (err) err.textContent = "Please open via https:// (GitHub Pages) — login hashing is disabled on local file://.";
+          return;
+        }
         const hash = await sha256Hex(`${u}:${p}`);
         if (hash === AUTH_HASH) {
           localStorage.setItem(AUTH_KEY, "1");
