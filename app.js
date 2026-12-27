@@ -126,22 +126,32 @@
         req.onerror = () => reject(req.error);
       });
     },
-    async getCounts() {
+    async getMeta() {
       try {
         const db = await this.open();
         return await new Promise((resolve, reject) => {
           const tx = db.transaction("photos", "readonly");
           const req = tx.objectStore("photos").getAll();
           req.onsuccess = () => {
-            const map = {};
-            (req.result || []).forEach((r) => { map[r.treeId] = (map[r.treeId] || 0) + 1; });
-            resolve(map);
+            const counts = {};
+            const latest = {};
+            (req.result || []).forEach((r) => {
+              counts[r.treeId] = (counts[r.treeId] || 0) + 1;
+              if (r.date && (!latest[r.treeId] || r.date > latest[r.treeId])) {
+                latest[r.treeId] = r.date;
+              }
+            });
+            resolve({ counts, latest });
           };
           req.onerror = () => reject(req.error);
         });
       } catch (e) {
-        return {};
+        return { counts: {}, latest: {} };
       }
+    },
+    async getCounts() {
+      const m = await this.getMeta();
+      return m.counts;
     },
     async remove(id) {
       const db = await this.open();
@@ -177,6 +187,7 @@
   }
 
   let treePhotoCounts = {};
+  let treePhotoLatest = {};
   let activeTreeId = null;
   let treeFilter = "all";
   let mapViewMode = "entrance"; // "entrance" (standing at West Gate looking East) | "north" (paper sketch)
@@ -303,7 +314,25 @@
     if (!Array.isArray(state.trees) || !state.trees.length || (state.trees[0] && !state.trees[0].col)) {
       state.trees = generateDefaultTrees();
     }
-    treePhotoCounts = await PhotoDB.getCounts();
+    const meta = await PhotoDB.getMeta();
+    treePhotoCounts = meta.counts;
+    treePhotoLatest = meta.latest;
+
+    // 6-month photo tracking active for next 2 years (until ~4.5 yrs in field / ~Jan 2029)
+    const ageInfo = window.FarmAdvisor.getPalmAgeInfo(state.profile);
+    const photoTrackingActive = Number(ageInfo.yearsInField) < 4.5;
+    const SIX_MONTHS_MS = 180 * 24 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+    const getPhotoStatus = (id) => {
+      if (!photoTrackingActive) return "ignored";
+      const cnt = treePhotoCounts[id] || 0;
+      if (cnt === 0) return "missing";
+      const lastStr = treePhotoLatest[id];
+      if (!lastStr) return "ok";
+      const lastMs = new Date(lastStr).getTime();
+      if (isNaN(lastMs)) return "ok";
+      return (nowMs - lastMs) > SIX_MONTHS_MS ? "due" : "ok";
+    };
 
     // Render photo inspection findings
     const findingsEl = document.getElementById("photoFindingsContainer");
@@ -319,10 +348,13 @@
       }).join("");
     }
 
-    const stats = { healthy: 0, watch: 0, urgent: 0, dead: 0, withPhotos: 0 };
+    const stats = { healthy: 0, watch: 0, urgent: 0, dead: 0, withPhotos: 0, noPhoto: 0, photoDue: 0 };
     state.trees.forEach((t) => {
       stats[t.status] = (stats[t.status] || 0) + 1;
       if (treePhotoCounts[t.id]) stats.withPhotos++;
+      const ps = getPhotoStatus(t.id);
+      if (ps === "missing") stats.noPhoto++;
+      else if (ps === "due") stats.photoDue++;
     });
 
     document.getElementById("treeStats").innerHTML = `
@@ -344,7 +376,7 @@
       <div class="stat-card">
         <div class="stat-label">📷 Photos Saved</div>
         <div class="stat-value">${Object.values(treePhotoCounts).reduce((a, b) => a + b, 0)}</div>
-        <div class="stat-note">${stats.withPhotos} palms • ${stats.dead} replace</div>
+        <div class="stat-note">${photoTrackingActive ? `${stats.noPhoto} missing · ${stats.photoDue} due (&gt;6m)` : `Tracking complete (&gt;4.5 yrs)`}</div>
       </div>
     `;
 
@@ -361,6 +393,8 @@
       if (treeFilter === "mahogany") return t.row === layout.mahoganyRow;
       if (treeFilter === "jackfruit") return t.row === (layout.jackfruitRow || 15);
       if (treeFilter === "photos") return (treePhotoCounts[t.id] || 0) > 0;
+      if (treeFilter === "no_photo") return getPhotoStatus(t.id) === "missing";
+      if (treeFilter === "photo_due") return getPhotoStatus(t.id) === "due";
       return t.status === treeFilter;
     };
 
@@ -449,10 +483,18 @@
       const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
       const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
       const stateCls = isRhino ? "palm-rhino" : isYellow ? "palm-yellow" : isDead ? "palm-dead" : "";
-      const tip = [id, lm ? lm.note : "", t && t.customTag ? t.customTag : "", t && t.notes ? t.notes : ""].filter(Boolean).join(" • ");
+      const ps = isDead ? "ignored" : getPhotoStatus(id);
+      const photoCls = ps === "missing" ? "palm-no-photo" : ps === "due" ? "palm-photo-due" : "";
+      const photoBadge = ps === "missing"
+        ? `<span class="palm-photo-badge" title="No photo yet — upload within 6-month cycle">📷?</span>`
+        : ps === "due"
+          ? `<span class="palm-photo-badge due" title="Photo older than 6 months — update due!">📷!</span>`
+          : "";
+      const tip = [id, ps === "missing" ? "NO PHOTO" : ps === "due" ? "PHOTO DUE (>6m)" : "", lm ? lm.note : "", t && t.customTag ? t.customTag : "", t && t.notes ? t.notes : ""].filter(Boolean).join(" • ");
 
       return `
-        <button type="button" class="palm-tile ${stateCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${esc(tip)}">
+        <button type="button" class="palm-tile ${stateCls} ${photoCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${esc(tip)}">
+          ${photoBadge}
           ${isRhino ? `<span class="palm-alert-dot" title="Urgent / Beetle / Termite"></span>` : ""}
           ${buildPalmSvg(t, r)}
           <span class="palm-id">${esc(id)}</span>
