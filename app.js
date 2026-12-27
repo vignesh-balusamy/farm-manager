@@ -80,6 +80,7 @@
     { key: "rhino", label: "Rhino Beetle", ta: "காண்டாமிருக வண்டு" },
     { key: "mud", label: "Mud Collar", ta: "அடிப்பகுதி மண் குவியல்" },
     { key: "yellow", label: "Yellow Leaf / K", ta: "ஓலை மஞ்சள் / பொட்டாஷ்" },
+    { key: "short", label: "Short / Small", ta: "குட்டையான / சிறிய மரம்" },
     { key: "rot", label: "Bole / Bud Rot", ta: "அழுகல் நோய்" },
     { key: "weak", label: "Weak Growth", ta: "வளர்ச்சி குறைவு" }
   ];
@@ -363,6 +364,67 @@
       return t.status === treeFilter;
     };
 
+    const buildPalmSvg = (t, r) => {
+      const issues = (t && Array.isArray(t.issues)) ? t.issues : [];
+      const noteLow = ((t && t.notes) || "").toLowerCase();
+      const tagLow = ((t && t.customTag) || "").toLowerCase();
+      const species = (t && t.species) || (r === layout.jackfruitRow ? "Jackfruit" : "Coconut");
+
+      const isDead = t && t.status === "dead";
+      const isRhino = issues.includes("rhino") || issues.includes("termite") || (t && t.status === "urgent");
+      const isYellow = issues.includes("yellow") || noteLow.includes("yellow");
+      const isWeak = issues.includes("weak") || (t && t.status === "watch");
+      const isShort = issues.includes("short") || r === layout.elevatedHardSoilRow || noteLow.includes("short") || noteLow.includes("small") || tagLow.includes("small");
+
+      // Color hierarchy: Dead grey -> Yellow fronds -> Weak light green -> Healthy dark green
+      let leafMain = "#1B5E3A"; // Dark green (healthy)
+      let leafLight = "#2D7A50";
+      let trunkColor = "#7A5A3A";
+      if (isDead) {
+        leafMain = "#8F9691"; leafLight = "#AAB0AC"; trunkColor = "#99938B";
+      } else if (isYellow) {
+        leafMain = "#C99310"; leafLight = "#E6B633";
+      } else if (isWeak) {
+        leafMain = "#5EA662"; leafLight = "#83C486";
+      }
+      // Red highlight if Rhino beetle / Termite / Urgent
+      const accentStroke = isRhino ? "#C83328" : "none";
+
+      if (species === "Jackfruit") {
+        const w = 34, h = 34;
+        return `<svg viewBox="0 0 36 36" width="${w}" height="${h}" aria-hidden="true">
+          <rect x="15.5" y="21" width="5" height="12" rx="1.5" fill="#6E4F33"/>
+          <circle cx="18" cy="14" r="9.5" fill="${isDead ? "#9BA19D" : "#3E7A2D"}"/>
+          <circle cx="11.5" cy="16" r="6" fill="${isDead ? "#AEB3AF" : "#53943E"}"/>
+          <circle cx="24.5" cy="16" r="6" fill="${isDead ? "#AEB3AF" : "#53943E"}"/>
+          <ellipse cx="18" cy="22" rx="2.4" ry="3" fill="#B6C63B"/>
+        </svg>`;
+      }
+
+      if (species === "Mahogany") {
+        return `<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+          <rect x="15.5" y="18" width="5" height="15" rx="1.5" fill="#5D3E25"/>
+          <path d="M18 3 C10 8 7 15 10 21 C13 24 23 24 26 21 C29 15 26 8 18 3Z" fill="${isDead ? "#8F9691" : "#4A6D3A"}"/>
+        </svg>`;
+      }
+
+      // Coconut palm icon: shorter height when small/short!
+      const svgH = isShort ? 26 : 38;
+      const svgW = isShort ? 28 : 36;
+      return `<svg viewBox="0 0 38 40" width="${svgW}" height="${svgH}" aria-hidden="true">
+        ${isRhino ? `<circle cx="19" cy="15" r="14" fill="none" stroke="${accentStroke}" stroke-width="2" stroke-dasharray="3 2"/>` : ""}
+        <path d="M19 38 Q18 27 19 16" stroke="${trunkColor}" stroke-width="${isShort ? "4.6" : "4"}" fill="none" stroke-linecap="round"/>
+        <ellipse cx="19" cy="38" rx="7" ry="2.2" fill="rgba(60,45,25,0.18)"/>
+        <path d="M19 16 C11 11 5 12 2 18" stroke="${leafMain}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+        <path d="M19 16 C27 11 33 12 36 18" stroke="${leafMain}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+        <path d="M19 15 C12 7 7 5 3 8" stroke="${leafLight}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M19 15 C26 7 31 5 35 8" stroke="${leafLight}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M19 15 C15 6 17 2 19 2 C21 2 23 6 19 15Z" fill="${isRhino ? "#D94336" : leafLight}"/>
+        <circle cx="16.8" cy="17.2" r="1.8" fill="#8A5A1A"/>
+        <circle cx="21.2" cy="17.2" r="1.8" fill="#8A5A1A"/>
+      </svg>`;
+    };
+
     const buildCellHtml = (id) => {
       if (shedSet.has(id)) return `<div class="map-special map-shed">🏠<br/>SHED</div>`;
       if (unplantedSet.has(id)) return `<div class="map-special map-unplanted">Not<br/>Planted</div>`;
@@ -372,21 +434,29 @@
       const r = t ? t.row : Number((id.match(/^R(\d+)/) || [])[1]);
       const visible = matchesFilter(t);
       const pCount = treePhotoCounts[id] || 0;
-      const issueCount = (t && t.issues ? t.issues.length : 0);
+      const issues = (t && Array.isArray(t.issues)) ? t.issues : [];
+      const isRhino = issues.includes("rhino") || issues.includes("termite") || (t && t.status === "urgent");
+      const isYellow = issues.includes("yellow") || ((t && t.notes) || "").toLowerCase().includes("yellow");
+      const isDead = t && t.status === "dead";
       const subParts = [];
-      if (issueCount) subParts.push(`${issueCount}!`);
+      if (issues.includes("rhino")) subParts.push("🐛");
+      else if (issues.includes("termite")) subParts.push("🐜");
+      else if (issues.length) subParts.push(`${issues.length}!`);
       if (pCount) subParts.push(`📷${pCount}`);
-      const sub = subParts.join(" ") || (t && t.species === "Mahogany" ? "🌳Mah." : t && t.species === "Jackfruit" ? "🍈Jack" : r === layout.elevatedHardSoilRow ? "Small" : t && t.status === "dead" ? "×" : "OK");
-      const dimStyle = visible ? "" : "opacity:0.22;";
+      const sub = subParts.join(" ") || (t && t.species === "Mahogany" ? "Mah." : t && t.species === "Jackfruit" ? "Jack" : r === layout.elevatedHardSoilRow ? "Small" : isDead ? "×" : "");
+      const dimStyle = visible ? "" : "opacity:0.2;";
       const lm = layout.landmarks && layout.landmarks[id];
       const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
       const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
-      const speciesCls = t && t.species === "Jackfruit" ? "map-jackfruit" : t && t.species === "Mahogany" ? "map-mahogany" : "";
+      const stateCls = isRhino ? "palm-rhino" : isYellow ? "palm-yellow" : isDead ? "palm-dead" : "";
+      const tip = [id, lm ? lm.note : "", t && t.customTag ? t.customTag : "", t && t.notes ? t.notes : ""].filter(Boolean).join(" • ");
 
       return `
-        <button type="button" class="tree-tile status-${esc(t ? t.status : "healthy")} ${speciesCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${lm ? esc(lm.note) : esc(t && t.customTag ? t.customTag : id)}">
-          ${esc(id)}
-          <span class="tree-tile-sub">${esc(sub)}</span>
+        <button type="button" class="palm-tile ${stateCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${esc(tip)}">
+          ${isRhino ? `<span class="palm-alert-dot" title="Urgent / Beetle / Termite"></span>` : ""}
+          ${buildPalmSvg(t, r)}
+          <span class="palm-id">${esc(id)}</span>
+          ${sub ? `<span class="palm-sub">${esc(sub)}</span>` : ""}
           ${lmBadge}
         </button>
       `;
@@ -429,7 +499,13 @@
             }
             continue;
           }
-          parts.push(buildCellHtml(`R${r}-C${c}`));
+          const cellId = `R${r}-C${c}`;
+          if (cellId === "R5-C7") {
+            parts.push(`<div class="map-special map-shed" style="grid-column: 6; grid-row: 8 / span 2;">🏠<br/>SHED<br/><span style="font-size:0.55rem;opacity:0.8;">R5 · C7–C8</span></div>`);
+            continue;
+          }
+          if (cellId === "R5-C8") continue;
+          parts.push(buildCellHtml(cellId));
         }
       }
 
@@ -471,7 +547,13 @@
             }
             continue;
           }
-          parts.push(buildCellHtml(`R${r}-C${c}`));
+          const cellId = `R${r}-C${c}`;
+          if (cellId === "R5-C8") {
+            parts.push(`<div class="map-special map-shed" style="grid-column: span 2;">🏠 SHED<br/><span style="font-size:0.55rem;opacity:0.8;">R5 · C7–C8</span></div>`);
+            continue;
+          }
+          if (cellId === "R5-C7") continue;
+          parts.push(buildCellHtml(cellId));
         }
         parts.push(`<div class="map-row-lbl ${r === layout.mahoganyRow ? "maho-lbl" : ""}">R${r}</div>`);
       }
@@ -916,8 +998,69 @@
     });
   }
 
+  function getBatchMixData() {
+    const active = Math.max(1, parseInt(document.getElementById("mixActive")?.value, 10) || 158);
+    const buffer = Math.max(0, parseInt(document.getElementById("mixBuffer")?.value, 10) || 0);
+    const denom = active + buffer;
+    const mopStock = Math.max(0, Number(document.getElementById("mixMopKg")?.value) || 0);
+    const sspStock = Math.max(0, Number(document.getElementById("mixSspKg")?.value) || 0);
+    const neemStock = Math.max(0, Number(document.getElementById("mixNeemKg")?.value) || 0);
+
+    const perPalm = {
+      mopG: Math.floor((mopStock * 1000) / denom),
+      sspG: Math.floor((sspStock * 1000) / denom),
+      neemG: Math.floor((neemStock * 1000) / denom)
+    };
+    const totalPerPalmG = perPalm.mopG + perPalm.sspG + perPalm.neemG;
+    const mixNow = {
+      mop: Number(((perPalm.mopG * active) / 1000).toFixed(1)),
+      ssp: Number(((perPalm.sspG * active) / 1000).toFixed(1)),
+      neem: Number(((perPalm.neemG * active) / 1000).toFixed(1))
+    };
+    const mixTotalKg = Number((mixNow.mop + mixNow.ssp + mixNow.neem).toFixed(1));
+    const keepAside = {
+      mop: Number(Math.max(0, mopStock - mixNow.mop).toFixed(1)),
+      ssp: Number(Math.max(0, sspStock - mixNow.ssp).toFixed(1)),
+      neem: Number(Math.max(0, neemStock - mixNow.neem).toFixed(1))
+    };
+    return { active, buffer, denom, perPalm, totalPerPalmG, mixNow, mixTotalKg, keepAside };
+  }
+
+  function renderBatchMixCalc() {
+    const el = document.getElementById("batchMixResults");
+    if (!el) return;
+    const d = getBatchMixData();
+    el.innerHTML = `
+      <div class="grid-2 mb-12">
+        <div style="border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--surface-tint);">
+          <strong style="color:var(--primary);">✅ Mix NOW on Dry Tarpaulin (${d.active} active palms)</strong>
+          <table style="margin-top:8px;">
+            <tr><td>MOP (Potash)</td><td><strong>${d.mixNow.mop} kg</strong></td><td class="small muted">${d.perPalm.mopG} g/palm</td></tr>
+            <tr><td>Powder SSP</td><td><strong>${d.mixNow.ssp} kg</strong></td><td class="small muted">${d.perPalm.sspG} g/palm</td></tr>
+            <tr><td>Neem Cake</td><td><strong>${d.mixNow.neem} kg</strong></td><td class="small muted">${d.perPalm.neemG} g/palm</td></tr>
+            <tr><td><strong>Total Mix / Scoop</strong></td><td><strong>${d.mixTotalKg} kg</strong></td><td><strong>${(d.totalPerPalmG / 1000).toFixed(2)} kg/palm</strong></td></tr>
+          </table>
+        </div>
+        <div style="border:1px solid var(--amber-border);border-radius:12px;padding:13px;background:var(--amber-soft);">
+          <strong style="color:var(--amber);">📦 Keep Aside Separately (${d.buffer} buffer palms)</strong>
+          <table style="margin-top:8px;">
+            <tr><td>MOP (sealed dry bag)</td><td><strong>${d.keepAside.mop} kg</strong></td></tr>
+            <tr><td>Powder SSP (sealed dry bag)</td><td><strong>${d.keepAside.ssp} kg</strong></td></tr>
+            <tr><td>Neem Cake (sealed dry bag)</td><td><strong>${d.keepAside.neem} kg</strong></td></tr>
+          </table>
+          <div class="small muted mt-12">Do <strong>not</strong> pre-mix the leftover! Stored separately in dry tied bags, each lasts <strong>6–12+ months</strong> (ready for Jan 30 PKM-1 Moringa pits).</div>
+        </div>
+      </div>
+      <div class="alert-banner alert-green" style="margin-bottom:0;">
+        <span>💧</span>
+        <div class="small"><strong>Best Wet-Soil Application Sequence:</strong> (1) Irrigate first &amp; wait until soil is <strong>moist/damp</strong> (no standing puddle). (2) Spread <strong>~${(d.totalPerPalmG / 1000).toFixed(2)} kg mix</strong> in a ring <strong>1–1.5 ft from the cleaned trunk</strong> (never touch collar). (3) Lightly rake topsoil over the powder SSP. (4) Give a <strong>light follow-up watering</strong>. <em>(Mixed pile: use same day or within 1–2 days; max 1–2 weeks if bone-dry sealed.)</em></div>
+      </div>
+    `;
+  }
+
   function renderFertilizerCalc() {
     renderStockCalc();
+    renderBatchMixCalc();
     const activePalms = Number(document.getElementById("calcPalms").value) || state.profile.activePalms;
     const budgetMode = document.getElementById("calcBudgetMode").value;
     const method = document.getElementById("calcMethod").value;
@@ -1596,6 +1739,28 @@
       renderChat();
       toast("Chat reset");
     });
+
+    // Batch Mix & Keep Aside calculator
+    ["mixActive", "mixBuffer", "mixMopKg", "mixSspKg", "mixNeemKg"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", renderBatchMixCalc);
+        el.addEventListener("change", renderBatchMixCalc);
+      }
+    });
+    const btnCopyMix = document.getElementById("btnCopyMixTamil");
+    if (btnCopyMix) {
+      btnCopyMix.addEventListener("click", () => {
+        const d = getBatchMixData();
+        const msg = `🌴 உரக் கலவை (${d.active} மரங்கள் — தனியாக வைக்க வேண்டியது + உடனே கலப்பது):\n\n` +
+          `📦 தனியாக உலர வைக்க (பப்பர்/முருங்கை):\n` +
+          `• MOP: ${d.keepAside.mop} கிலோ | SSP: ${d.keepAside.ssp} கிலோ | வேப்பம்புண்ணாக்கு: ${d.keepAside.neem} கிலோ\n\n` +
+          `✅ இப்போது தார்பாயில் கலக்க வேண்டியது:\n` +
+          `• MOP: ${d.mixNow.mop} கிலோ + தூள் SSP: ${d.mixNow.ssp} கிலோ + வேப்பம்புண்ணாக்கு: ${d.mixNow.neem} கிலோ = ${d.mixTotalKg} கிலோ\n` +
+          `• 1 மரத்திற்கு: ~${(d.totalPerPalmG / 1000).toFixed(2)} கிலோ (மரத்தடியிலிருந்து 1–1.5 அடி தள்ளி ஈரமான பாத்தியில் தூவி, லேசாக மண்ணால் மூடி உடனே தண்ணீர் விடவும்!)`;
+        copyText(msg, "Tamil batch mix instructions copied!");
+      });
+    }
 
     // Reverse stock fertilizer calculator
     ["stkNeem", "stkMop", "stkSsp", "stkUrea"].forEach((id) => {

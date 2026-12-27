@@ -218,17 +218,18 @@
           </div>
 
           <div class="tree-map-legend small muted mb-12">
-            <span><i class="dot dot-healthy"></i>Healthy</span>
-            <span><i class="dot dot-watch"></i>Watch</span>
-            <span><i class="dot dot-urgent"></i>Urgent</span>
-            <span><i class="dot dot-dead"></i>Replace</span>
-            <span>🏠 SHED (R5, C7–8)</span>
-            <span>🚪 Gate (West, R3–4)</span>
+            <span><i class="dot" style="background:#1B5E3A;"></i>Healthy (Dark Green)</span>
+            <span><i class="dot" style="background:#6DB36F;"></i>Weak (Light Green)</span>
+            <span><i class="dot" style="background:#D9A21B;"></i>Yellow Leaves</span>
+            <span><i class="dot" style="background:#C83328;"></i>Rhino Bug / Urgent (Red)</span>
+            <span><i class="dot" style="background:#8F9691;"></i>Replace</span>
+            <span>⇅ Shorter Icon = Small Palm</span>
+            <span>🏠 SHED (Merged R5, C7–8)</span>
             <span>💧 Borewell (R6-C2)</span>
             <span>⚡ Pole &amp; Panel (R4-C3)</span>
             <span>🌳 Mahogany (R14-C6)</span>
             <span>🍈 Jackfruit (R15)</span>
-            <span>📷 = Photo saved</span>
+            <span>📷 = Photo</span>
           </div>
 
           <div class="farm-map-wrap">
@@ -390,6 +391,39 @@
             </div>
           </div>
           <div id="stockCalcResults"></div>
+        </div>
+
+        <div class="card">
+          <div class="flex-between mb-12">
+            <div>
+              <h2 class="card-title">🪣 Batch Mix &amp; "Keep Aside" Calculator (Tarpaulin Ready)</h2>
+              <p class="card-sub" style="margin-bottom:0;">Splits your stock into <strong>Mix Now</strong> (for active palms) + <strong>Keep Aside Dry</strong> (buffer / Jan 30 Moringa) with exact per-palm scoop weight.</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="btnCopyMixTamil">📲 Copy Tamil Mix Line</button>
+          </div>
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));">
+            <div class="field">
+              <label for="mixActive">Active Palms</label>
+              <input type="number" id="mixActive" min="1" value="158" />
+            </div>
+            <div class="field">
+              <label for="mixBuffer">Extra Buffer Palms</label>
+              <input type="number" id="mixBuffer" min="0" value="10" />
+            </div>
+            <div class="field">
+              <label for="mixMopKg">MOP Stock (kg)</label>
+              <input type="number" id="mixMopKg" min="0" step="0.5" value="50" />
+            </div>
+            <div class="field">
+              <label for="mixSspKg">SSP Stock (kg)</label>
+              <input type="number" id="mixSspKg" min="0" step="0.5" value="50" />
+            </div>
+            <div class="field">
+              <label for="mixNeemKg">Neem Cake (kg)</label>
+              <input type="number" id="mixNeemKg" min="0" step="0.5" value="80" />
+            </div>
+          </div>
+          <div id="batchMixResults"></div>
         </div>
 
         <div class="card">
