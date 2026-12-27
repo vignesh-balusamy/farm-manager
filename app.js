@@ -318,21 +318,33 @@
     treePhotoCounts = meta.counts;
     treePhotoLatest = meta.latest;
 
-    // 6-month photo tracking active for next 2 years (until ~4.5 yrs in field / ~Jan 2029)
+    // Dynamic photo cadence:
+    // - Urgent / Termite / Rhino / Rot: 30-day follow-up photo!
+    // - Watch / Yellow / Weak / Mud: 60-day follow-up photo!
+    // - Healthy palm (during first 4.5 yrs / ~Jan 2029): 6-month (180-day) baseline photo!
     const ageInfo = window.FarmAdvisor.getPalmAgeInfo(state.profile);
     const photoTrackingActive = Number(ageInfo.yearsInField) < 4.5;
-    const SIX_MONTHS_MS = 180 * 24 * 60 * 60 * 1000;
+    const DAY_MS = 24 * 60 * 60 * 1000;
     const nowMs = Date.now();
-    const getPhotoStatus = (id) => {
-      if (!photoTrackingActive) return "ignored";
-      const cnt = treePhotoCounts[id] || 0;
-      if (cnt === 0) return "missing";
-      const lastStr = treePhotoLatest[id];
-      if (!lastStr) return "ok";
+    const getPhotoRule = (t) => {
+      if (!t || t.status === "dead") return { status: "ignored", days: 0, label: "" };
+      const iss = Array.isArray(t.issues) ? t.issues : [];
+      const isUrgent = t.status === "urgent" || iss.includes("termite") || iss.includes("rhino") || iss.includes("rot");
+      const isWatch = t.status === "watch" || iss.includes("yellow") || iss.includes("weak") || iss.includes("mud");
+
+      const days = isUrgent ? 30 : isWatch ? 60 : 180;
+      const label = isUrgent ? "30d follow-up" : isWatch ? "60d follow-up" : "6m check";
+      if (!isUrgent && !isWatch && !photoTrackingActive) return { status: "ignored", days: 0, label: "" };
+
+      const cnt = treePhotoCounts[t.id] || 0;
+      if (cnt === 0) return { status: "missing", days, label };
+      const lastStr = treePhotoLatest[t.id];
+      if (!lastStr) return { status: "ok", days, label };
       const lastMs = new Date(lastStr).getTime();
-      if (isNaN(lastMs)) return "ok";
-      return (nowMs - lastMs) > SIX_MONTHS_MS ? "due" : "ok";
+      if (isNaN(lastMs)) return { status: "ok", days, label };
+      return (nowMs - lastMs) > (days * DAY_MS) ? { status: "due", days, label } : { status: "ok", days, label };
     };
+    const getPhotoStatus = (id) => getPhotoRule(treeMap.get(id)).status;
 
     // Render photo inspection findings
     const findingsEl = document.getElementById("photoFindingsContainer");
@@ -349,10 +361,11 @@
     }
 
     const stats = { healthy: 0, watch: 0, urgent: 0, dead: 0, withPhotos: 0, noPhoto: 0, photoDue: 0 };
+    const treeMap = new Map(state.trees.map((t) => [t.id, t]));
     state.trees.forEach((t) => {
       stats[t.status] = (stats[t.status] || 0) + 1;
       if (treePhotoCounts[t.id]) stats.withPhotos++;
-      const ps = getPhotoStatus(t.id);
+      const ps = getPhotoRule(t).status;
       if (ps === "missing") stats.noPhoto++;
       else if (ps === "due") stats.photoDue++;
     });
@@ -381,7 +394,6 @@
     `;
 
     const query = (document.getElementById("treeSearchInput").value || "").trim().toLowerCase();
-    const treeMap = new Map(state.trees.map((t) => [t.id, t]));
     const shedSet = new Set(layout.shedCells || []);
     const unplantedSet = new Set(layout.unplantedCells || []);
     const noPlantSet = new Set(layout.noPlantCells || []);
@@ -483,14 +495,15 @@
       const lmCls = lm ? (lm.icon === "⚡" ? "map-landmark-power" : "map-landmark") : "";
       const lmBadge = lm ? `<span class="lm-chip ${lm.icon === "⚡" ? "power" : ""}">${esc(lm.icon)} ${esc(lm.label)}</span>` : "";
       const stateCls = isRhino ? "palm-rhino" : isYellow ? "palm-yellow" : isDead ? "palm-dead" : "";
-      const ps = isDead ? "ignored" : getPhotoStatus(id);
+      const pr = isDead ? { status: "ignored", label: "" } : getPhotoRule(t);
+      const ps = pr.status;
       const photoCls = ps === "missing" ? "palm-no-photo" : ps === "due" ? "palm-photo-due" : "";
       const photoBadge = ps === "missing"
-        ? `<span class="palm-photo-badge" title="No photo yet — upload within 6-month cycle">📷?</span>`
+        ? `<span class="palm-photo-badge" title="No photo yet — ${esc(pr.label)}">📷?</span>`
         : ps === "due"
-          ? `<span class="palm-photo-badge due" title="Photo older than 6 months — update due!">📷!</span>`
+          ? `<span class="palm-photo-badge due" title="Photo overdue (${esc(pr.label)}) — upload follow-up!">📷!</span>`
           : "";
-      const tip = [id, ps === "missing" ? "NO PHOTO" : ps === "due" ? "PHOTO DUE (>6m)" : "", lm ? lm.note : "", t && t.customTag ? t.customTag : "", t && t.notes ? t.notes : ""].filter(Boolean).join(" • ");
+      const tip = [id, ps === "missing" ? `NO PHOTO (${pr.label})` : ps === "due" ? `PHOTO DUE (${pr.label})` : "", lm ? lm.note : "", t && t.customTag ? t.customTag : "", t && t.notes ? t.notes : ""].filter(Boolean).join(" • ");
 
       return `
         <button type="button" class="palm-tile ${stateCls} ${photoCls} ${lmCls}" style="${dimStyle}" data-tree-id="${esc(id)}" title="${esc(tip)}">
@@ -1454,18 +1467,48 @@
       } else {
         plannedCard.style.display = "block";
         plannedList.innerHTML = plist.map((pe) => `
-          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--border);">
-            <div>
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:220px;">
               <span class="badge badge-high" style="margin-right:6px;">${esc(pe.category)}</span>
               <strong>${esc(pe.item)}</strong>
               <div class="small muted">${esc(pe.note)}</div>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong>₹${Number(pe.amount).toLocaleString("en-IN")}</strong>
-              <button class="btn btn-sm btn-primary" data-pay-plan="${esc(pe.id)}">Mark Paid</button>
+              <button type="button" class="btn btn-sm" data-edit-plan="${esc(pe.id)}">Edit</button>
+              <button type="button" class="btn btn-sm btn-primary" data-pay-plan="${esc(pe.id)}">Mark Paid</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-del-plan="${esc(pe.id)}" style="color:var(--danger);" title="Remove planned item">✕</button>
             </div>
           </div>
         `).join("");
+        plannedList.querySelectorAll("[data-edit-plan]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = state.plannedExpenses.find((x) => x.id === btn.dataset.editPlan);
+            if (!item) return;
+            const newItem = prompt("Edit item description:", item.item);
+            if (newItem === null) return;
+            const newAmt = prompt("Edit amount (₹):", String(item.amount));
+            if (newAmt === null) return;
+            const parsedAmt = Number(newAmt);
+            if (!isNaN(parsedAmt) && parsedAmt >= 0) item.amount = parsedAmt;
+            if (newItem.trim()) item.item = newItem.trim();
+            const newNote = prompt("Edit note (optional):", item.note || "");
+            if (newNote !== null) item.note = newNote.trim();
+            saveState();
+            renderExpenses();
+            renderToday();
+            toast("Planned item updated!");
+          });
+        });
+        plannedList.querySelectorAll("[data-del-plan]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.plannedExpenses = state.plannedExpenses.filter((x) => x.id !== btn.dataset.delPlan);
+            saveState();
+            renderExpenses();
+            renderToday();
+            toast("Planned item removed");
+          });
+        });
         plannedList.querySelectorAll("[data-pay-plan]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const item = state.plannedExpenses.find((x) => x.id === btn.dataset.payPlan);
