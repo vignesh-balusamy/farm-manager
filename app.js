@@ -189,6 +189,9 @@
   let treePhotoCounts = {};
   let treePhotoLatest = {};
   let activeTreeId = null;
+  let calViewYear = new Date().getFullYear();
+  let calViewMonth = new Date().getMonth();
+  let calSelectedIso = new Date().toISOString().slice(0, 10);
   let treeFilter = "all";
   let mapViewMode = "entrance"; // "entrance" (standing at West Gate looking East) | "north" (paper sketch)
 
@@ -840,7 +843,92 @@
     `;
 
     renderChecklist();
+    renderMonthCalendar();
     renderTimeline();
+  }
+
+  function toIsoDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function renderMonthCalendar() {
+    const grid = document.getElementById("calGrid");
+    const label = document.getElementById("calMonthLabel");
+    if (!grid || !label) return;
+
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    label.textContent = `${months[calViewMonth]} ${calViewYear}`;
+
+    const customWithDates = (state.checklist || []).filter((t) => String(t.id || "").startsWith("chk-custom-") && t.dueDate && !t.done);
+    const events = window.CalendarExporter.buildEvents(state.profile, customWithDates);
+    const byDate = {};
+    events.forEach((ev) => {
+      const iso = toIsoDate(ev.date);
+      if (!byDate[iso]) byDate[iso] = [];
+      byDate[iso].push(ev);
+    });
+
+    const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+    const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+    const todayIso = toIsoDate(new Date());
+
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(`<div class="cal-cell empty"></div>`);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const dayEvents = byDate[iso] || [];
+      const pills = dayEvents.slice(0, 2).map((ev) => {
+        const s = String(ev.summary || "");
+        const cls = /URGENT|TERMITE|RHINO|FOLLOW-UP/i.test(s) ? "urgent" : /\[|MORINGA|PLANT|WATER|PREP/i.test(s) ? "custom" : "";
+        return `<span class="cal-pill ${cls}" title="${esc(s)}">${esc(s.replace(/^(URGENT:|TERMITE TREATMENT:|RHINOCEROS BEETLE:|RHINO BEETLE:|FOLLOW-UP:|PREP.*?:\s*|PLANT TODAY:\s*|WATER PLAN:\s*)/i, ""))}</span>`;
+      }).join("");
+      const more = dayEvents.length > 2 ? `<span class="small muted" style="font-size:0.56rem;">+${dayEvents.length - 2} more</span>` : "";
+
+      cells.push(`
+        <button type="button" class="cal-cell ${iso === todayIso ? "is-today" : ""} ${iso === calSelectedIso ? "is-selected" : ""}" data-cal-iso="${iso}">
+          <span class="cal-day-num">${day}</span>
+          ${pills}${more}
+        </button>
+      `);
+    }
+
+    grid.innerHTML = cells.join("");
+    grid.querySelectorAll("[data-cal-iso]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        calSelectedIso = btn.dataset.calIso;
+        renderMonthCalendar();
+      });
+    });
+
+    const panel = document.getElementById("calSelectedPanel");
+    if (panel) {
+      const selEvents = byDate[calSelectedIso] || [];
+      panel.innerHTML = `
+        <div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-soft);">
+          <div class="flex-between mb-12" style="margin-bottom:8px;">
+            <strong style="color:var(--primary);">📅 ${esc(calSelectedIso)} (${selEvents.length} reminder${selEvents.length === 1 ? "" : "s"})</strong>
+            <button type="button" class="btn btn-sm" id="btnCalAddOnDate">+ Add Reminder on This Date</button>
+          </div>
+          ${selEvents.length
+            ? selEvents.map((ev) => `<div style="padding:7px 0;border-top:1px dashed var(--border);font-size:0.86rem;"><strong>${esc(ev.summary)}</strong>${ev.description ? `<div class="small muted whitespace-pre" style="margin-top:2px;">${esc(ev.description)}</div>` : ""}</div>`).join("")
+            : `<div class="small muted">No scheduled reminders on this date.</div>`}
+        </div>
+      `;
+      const addBtn = document.getElementById("btnCalAddOnDate");
+      if (addBtn) {
+        addBtn.addEventListener("click", () => {
+          const dtInput = document.getElementById("ntDate");
+          const titleInput = document.getElementById("ntTitle");
+          if (dtInput) dtInput.value = calSelectedIso;
+          if (titleInput) {
+            titleInput.scrollIntoView({ behavior: "smooth", block: "center" });
+            titleInput.focus();
+          }
+        });
+      }
+    }
   }
 
   function renderChecklist() {
@@ -1686,6 +1774,28 @@
         toast(dueDate ? `Reminder saved for ${dueDate} (included in .ics export)!` : "Custom plan added!");
       });
     }
+
+    // Monthly Calendar Navigation
+    const calPrev = document.getElementById("calPrevBtn");
+    const calNext = document.getElementById("calNextBtn");
+    const calToday = document.getElementById("calTodayBtn");
+    if (calPrev) calPrev.addEventListener("click", () => {
+      calViewMonth--;
+      if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+      renderMonthCalendar();
+    });
+    if (calNext) calNext.addEventListener("click", () => {
+      calViewMonth++;
+      if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+      renderMonthCalendar();
+    });
+    if (calToday) calToday.addEventListener("click", () => {
+      const n = new Date();
+      calViewYear = n.getFullYear();
+      calViewMonth = n.getMonth();
+      calSelectedIso = toIsoDate(n);
+      renderMonthCalendar();
+    });
 
     // Calendar exports (includes custom reminders with target dates!)
     const exportCal = () => {
