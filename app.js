@@ -1,6 +1,17 @@
 // Thennai Guru — Reactive UI Controller & Local Persistence
 (function () {
-  const STORAGE_KEY = "vignesh_farm_state_v15";
+  const STORAGE_KEY = "vignesh_farm_state_v16";
+  const LEGACY_STORAGE_KEYS = [
+    "vignesh_farm_state_v15",
+    "vignesh_farm_state_v14",
+    "vignesh_farm_state_v13",
+    "vignesh_farm_state_v12",
+    "vignesh_farm_state_v11",
+    "vignesh_farm_state_v10",
+    "vignesh_farm_state_v9",
+    "vignesh_farm_state_v8",
+    "vignesh_farm_state_v7"
+  ];
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -199,7 +210,17 @@
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      let raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        for (const k of LEGACY_STORAGE_KEYS) {
+          const old = localStorage.getItem(k);
+          if (old) {
+            raw = old;
+            localStorage.setItem(STORAGE_KEY, old); // Auto-migrate forward!
+            break;
+          }
+        }
+      }
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       return {
@@ -462,6 +483,53 @@
     grid.querySelectorAll("[data-tree-id]").forEach((btn) => {
       btn.addEventListener("click", () => openTreeModal(btn.dataset.treeId));
     });
+
+    renderSavedRemarks();
+  }
+
+  function renderSavedRemarks() {
+    const el = document.getElementById("savedRemarksList");
+    if (!el) return;
+    const withRemarks = (state.trees || []).filter((t) =>
+      (t.notes && t.notes.trim()) || (Array.isArray(t.remarkLog) && t.remarkLog.length) || t.status === "urgent" || t.status === "dead" || (t.issues || []).length
+    );
+    // Prioritize urgent & recently updated
+    withRemarks.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+
+    if (!withRemarks.length) {
+      el.innerHTML = `<p class="small muted" style="margin:0;">No saved palm remarks yet. Tap any palm on the map above, write a remark, and click <strong>Save Tree Record</strong>.</p>`;
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Palm ID</th><th>Status</th><th>Issues</th><th>Latest Remark</th><th>Updated</th></tr>
+          </thead>
+          <tbody>
+            ${withRemarks.map((t) => {
+              const bCls = t.status === "urgent" ? "critical" : t.status === "watch" ? "high" : t.status === "dead" ? "normal" : "good";
+              const issLabels = (t.issues || []).map((k) => (TREE_ISSUES.find((x) => x.key === k) || {}).label || k).join(", ");
+              const logCnt = Array.isArray(t.remarkLog) ? t.remarkLog.length : 0;
+              return `
+                <tr style="cursor:pointer;" data-open-remark="${esc(t.id)}">
+                  <td><strong>${esc(t.id)}</strong>${t.customTag ? `<div class="small muted">${esc(t.customTag)}</div>` : ""}</td>
+                  <td><span class="badge badge-${bCls}">${esc(t.status.toUpperCase())}</span></td>
+                  <td class="small">${esc(issLabels || "—")}</td>
+                  <td class="small" style="white-space:normal;min-width:200px;">${esc(t.notes || "—")}${logCnt > 1 ? ` <span class="muted">(${logCnt} entries)</span>` : ""}</td>
+                  <td class="small muted">${esc(t.updatedAt || "—")}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    el.querySelectorAll("[data-open-remark]").forEach((row) => {
+      row.addEventListener("click", () => openTreeModal(row.dataset.openRemark));
+    });
   }
 
   function formatTreeTamil(t) {
@@ -485,6 +553,17 @@
     document.getElementById("tmCustomTag").value = t.customTag || "";
     document.getElementById("tmNotes").value = t.notes || "";
     document.getElementById("tmPhotoCaption").value = "";
+
+    const histEl = document.getElementById("tmRemarkHistory");
+    if (histEl) {
+      const log = Array.isArray(t.remarkLog) ? t.remarkLog : [];
+      histEl.innerHTML = log.length
+        ? `<div style="border:1px solid var(--border);border-radius:10px;padding:8px 11px;background:var(--surface-soft);max-height:130px;overflow-y:auto;">
+             <div class="small" style="font-weight:700;color:var(--primary);margin-bottom:4px;">Remark History (${log.length})</div>
+             ${log.slice().reverse().map((entry) => `<div class="small" style="padding:3px 0;border-bottom:1px dashed var(--border);"><strong>${esc(entry.date)}</strong> [${esc(entry.status)}]: ${esc(entry.text)}</div>`).join("")}
+           </div>`
+        : "";
+    }
 
     const chipWrap = document.getElementById("tmIssueChips");
     chipWrap.innerHTML = TREE_ISSUES.map((iss) => {
@@ -1380,43 +1459,109 @@
     document.getElementById("tmSave").addEventListener("click", () => {
       const t = state.trees.find((x) => x.id === activeTreeId);
       if (!t) return;
-      t.status = document.getElementById("tmStatus").value;
-      t.customTag = document.getElementById("tmCustomTag").value.trim();
-      t.notes = document.getElementById("tmNotes").value.trim();
-      t.issues = Array.from(document.querySelectorAll("#tmIssueChips .chip.active")).map((c) => c.dataset.issue);
-      t.updatedAt = new Date().toISOString().slice(0, 10);
+      const newStatus = document.getElementById("tmStatus").value;
+      const newCustomTag = document.getElementById("tmCustomTag").value.trim();
+      const newNote = document.getElementById("tmNotes").value.trim();
+      const newIssues = Array.from(document.querySelectorAll("#tmIssueChips .chip.active")).map((c) => c.dataset.issue);
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      // Append to permanent remarkLog whenever note or status/issues change
+      if (!Array.isArray(t.remarkLog)) t.remarkLog = [];
+      const changed = newNote !== (t.notes || "") || newStatus !== t.status || JSON.stringify(newIssues) !== JSON.stringify(t.issues || []);
+      if (newNote && changed) {
+        t.remarkLog.push({
+          date: todayStr,
+          status: newStatus,
+          issues: newIssues.slice(),
+          text: newNote
+        });
+      }
+
+      t.status = newStatus;
+      t.customTag = newCustomTag;
+      t.notes = newNote;
+      t.issues = newIssues;
+      t.updatedAt = todayStr;
       saveState();
       renderTrees();
       document.getElementById("treeModal").style.display = "none";
-      toast(`${t.id} updated!`);
+      toast(`${t.id} remark saved!`);
     });
+
+    // Export all saved palm remarks as readable .txt file
+    const btnExportRemarks = document.getElementById("btnExportRemarks");
+    if (btnExportRemarks) {
+      btnExportRemarks.addEventListener("click", () => {
+        const list = (state.trees || []).filter((t) => (t.notes && t.notes.trim()) || (Array.isArray(t.remarkLog) && t.remarkLog.length));
+        if (!list.length) {
+          toast("No palm remarks saved yet!");
+          return;
+        }
+        const lines = [
+          `Vignesh's Farm Manager — Saved Palm Remarks (${new Date().toLocaleDateString("en-IN")})`,
+          "=".repeat(60),
+          ""
+        ];
+        list.forEach((t) => {
+          lines.push(`${t.id} | Status: ${t.status.toUpperCase()}${t.customTag ? ` | Tag: ${t.customTag}` : ""}${t.updatedAt ? ` | Updated: ${t.updatedAt}` : ""}`);
+          if ((t.issues || []).length) lines.push(`  Issues: ${t.issues.join(", ")}`);
+          if (t.notes) lines.push(`  Latest: ${t.notes}`);
+          if (Array.isArray(t.remarkLog) && t.remarkLog.length > 1) {
+            lines.push("  History:");
+            t.remarkLog.forEach((e) => lines.push(`    - ${e.date} [${e.status}]: ${e.text}`));
+          }
+          lines.push("");
+        });
+        const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `vignesh-farm-palm-remarks-${new Date().toISOString().slice(0, 10)}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(`Exported ${list.length} palm remark(s)!`);
+      });
+    }
     document.getElementById("tmCopyTamil").addEventListener("click", () => {
       const t = state.trees.find((x) => x.id === activeTreeId);
       if (!t) return;
       copyText(`🌴 ${formatTreeTamil(t)}\n📸 முடிந்ததும் புகைப்படம் அனுப்பவும்.`, `${t.id} Tamil task copied!`);
     });
-    document.getElementById("tmPhotoInput").addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file || !activeTreeId) return;
-      try {
-        const dataUrl = await compressImageFile(file, 900, 0.72);
-        const caption = document.getElementById("tmPhotoCaption").value.trim();
-        await PhotoDB.add({
-          id: `${activeTreeId}-${Date.now()}`,
-          treeId: activeTreeId,
-          date: new Date().toISOString().slice(0, 10),
-          caption,
-          dataUrl
-        });
+    const handlePhotoUpload = async (e) => {
+      const files = Array.from((e.target && e.target.files) || []);
+      if (!files.length || !activeTreeId) return;
+      const caption = document.getElementById("tmPhotoCaption").value.trim();
+      let saved = 0;
+      for (let i = 0; i < files.length; i++) {
+        try {
+          const dataUrl = await compressImageFile(files[i], 900, 0.72);
+          await PhotoDB.add({
+            id: `${activeTreeId}-${Date.now()}-${i}`,
+            treeId: activeTreeId,
+            date: new Date().toISOString().slice(0, 10),
+            caption,
+            dataUrl
+          });
+          saved++;
+        } catch (err) {
+          // Skip invalid/unreadable file
+        }
+      }
+      if (saved) {
         document.getElementById("tmPhotoCaption").value = "";
         await renderModalPhotos(activeTreeId);
         renderTrees();
-        toast(`Photo saved to ${activeTreeId}!`);
-      } catch (err) {
+        toast(`${saved} photo${saved > 1 ? "s" : ""} saved to ${activeTreeId}!`);
+      } else {
         toast("Could not save photo — try another image.");
       }
       e.target.value = "";
-    });
+    };
+    document.getElementById("tmPhotoInput").addEventListener("change", handlePhotoUpload);
+    const camEl = document.getElementById("tmCameraInput");
+    if (camEl) camEl.addEventListener("change", handlePhotoUpload);
 
     // Copy urgent Tamil tasks
     document.getElementById("btnCopyUrgentTamil").addEventListener("click", () => {

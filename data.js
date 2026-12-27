@@ -9,10 +9,12 @@ window.FARM_DATA = {
     variety: "Siranjeevi (Pasumai Bhoomi, Peravurani)",
     plantedDate: "2024-07-15",
     saplingAgeMonthsAtPlanting: 6,
-    totalPlanted: 170,
-    activePalms: 160,
-    inactivePalms: 10,
+    totalPlanted: 171,
+    activePalms: 158,
+    inactivePalms: 9, // R14 C1–C10 (excl. C6 Mahogany) are small elevated hard-soil palms
     spacingFt: 25,
+    estimatedSize: "~370 ft (N–S) × ~265–290 ft (E–W) ≈ 2.3–2.4 ac (1.3–1.6 ac intercrop corridors)",
+    borderDripEstFt: { west: 285, south: 290, eastMoringa: 350, totalWestSouth: 575 },
     soilType: "sandy_loam", // sandy_loam | red_loam | clay_loam
     irrigationType: "basin", // basin | drip | ring_trench
     mulchType: "none", // none | dry_leaves | coir_pith
@@ -20,8 +22,8 @@ window.FARM_DATA = {
     budgetMode: "budget", // budget | balanced | full
     prices: {
       mop50: 2200,
-      ssp50Powder: 450,
-      ssp50Granulated: 750,
+      ssp50Powder: 780,
+      ssp50Granulated: 780,
       sspType: "powder", // powder | granulated
       urea45: 266.5, // Legal statutory pan-India MRP
       neemCakeKg: 40,
@@ -38,7 +40,8 @@ window.FARM_DATA = {
       { date: "2025-11-01", tag: "Nutrition", text: "Applied neem cake to all palms (3 times total between planting and Dec 2026). Prior fertilizers ₹20k & manpower ₹20k total." },
       { date: "2026-06-01", tag: "Land Prep", text: "Rotavator ploughing done once in 2026 (₹9,000). Farm shed started (₹30,000 spent; side walls & floor incomplete)." },
       { date: "2026-12-26", tag: "Issue", text: "Active termite & rhinoceros beetle attacks; labourers stacked 0.5–1 ft mud against palm bases. Spent ~₹12k on Monocrotophos over 3 yrs (stop immediately — hazardous & prohibited!). Bought 80 kg neem cake @ ₹40/kg (₹3,200). Dec 27 plan: ₹30/palm cleaning + 1 MOP + 1 SSP (~₹3,000)." },
-      { date: "2026-12-26", tag: "Expansion", text: "Planned PKM-1 Moringa (drumstick) low-cost pilot between 2 coconut palms along the North-East row (keep 8–10 ft clear from trunks, pinch at ~3 ft height)." }
+      { date: "2026-12-26", tag: "Expansion", text: "Planned PKM-1 Moringa (drumstick) low-cost pilot between 2 coconut palms along the North-East row (keep 8–10 ft clear from trunks, pinch at ~3 ft height)." },
+      { date: "2026-12-27", tag: "Fertilizer", text: "Bought 1 bag (50 kg) Imported MOP @ ₹2,200 and 1 bag (50 kg) Powder SSP @ ₹780 (total ₹2,980). For 158 coconuts: ~316 g MOP + ~316 g SSP + ~506 g neem cake per palm." }
     ]
   },
 
@@ -53,7 +56,9 @@ window.FARM_DATA = {
     { id: "exp-2025-fert", date: "2025-11-01", category: "Fertilizer", item: "Prior fertilizers & inputs (total through 2026)", amount: 20000, note: "Historical cumulative spend" },
     { id: "exp-2026-mono", date: "2026-11-15", category: "Pest Control", item: "Monocrotophos (~3 yrs total)", amount: 12000, note: "STOP using — Govt 2023 prohibition order / highly toxic! Switch to IPM (naphthalene+sand, neem, Metarhizium)." },
     { id: "exp-2025-labour", date: "2025-12-01", category: "Labour", item: "Prior manpower / labour (total as of Dec 2026)", amount: 20000, note: "Historical cumulative spend" },
-    { id: "exp-2026-neem", date: "2026-12-26", category: "Manure", item: "Neem cake (80 kg @ ₹40/kg)", amount: 3200, note: "500 g per palm for 160 active palms" }
+    { id: "exp-2026-neem", date: "2026-12-26", category: "Manure", item: "Neem cake (80 kg @ ₹40/kg)", amount: 3200, note: "506 g per palm for 158 mapped coconut palms" },
+    { id: "exp-2026-mop", date: "2026-12-27", category: "Fertilizer", item: "MOP — 1 bag (50 kg)", amount: 2200, note: "Bought Dec 27 (~316 g/palm for 158 coconuts)" },
+    { id: "exp-2026-ssp", date: "2026-12-27", category: "Fertilizer", item: "Powder SSP — 1 bag (50 kg)", amount: 780, note: "Bought Dec 27 (~316 g/palm for 158 coconuts)" }
   ],
 
   // Real layout from Vignesh's hand-drawn paper map (Dec 26, 2026)
@@ -129,21 +134,21 @@ window.FARM_DATA = {
     {
       id: "crop-coconut",
       name: "Coconut — Siranjeevi",
-      zone: "Main Plot (11 cols × 15 rows, 25×25 ft)",
-      count: "160 active (excl. shed & unplanted)",
+      zone: "Main Plot (15 rows × 11+1 cols, 25×25 ft)",
+      count: "158 mapped coconut palms (incl. 9 small R14 palms)",
       status: "Active (First flower spathe spotted!)",
       planted: "2024-07-15",
       nextStep: "Clear mud collars, remove tight yellow plastic ribbon, termite drench, rhino axil fill, MOP+SSP+neem split.",
-      note: "Primary 30-year perennial asset. Real map loaded from your Dec 26 sketch."
+      note: "Primary 30-year perennial asset. Exact count synced with your 15×12 farm map (excl. Shed, Not Planted, No Plant, R14-C6 Mahogany & R15 Jackfruit)."
     },
     {
       id: "crop-pkm1",
       name: "Moringa — PKM-1 (முருங்கை)",
-      zone: "North-East Row (mid-gap between 2 coconut palms)",
-      count: "Planned pilot (1–2 plants per 25 ft gap)",
-      status: "Planned",
+      zone: "North–South gaps between 2 coconut palms (12.5 ft from each trunk)",
+      count: "14 plants per N–S column (1 plant per 25 ft gap)",
+      status: "Planned (Jan 30, 2027)",
       planted: "",
-      nextStep: "Keep 8–10 ft clear from each coconut trunk; sow certified PKM-1 seed in 1.5 ft pit (FYM + 100 g neem cake + 50 g SSP). Pinch tip at ~3 ft height!",
+      nextStep: "Confirmed 25×25 ft spacing → place pit dead-center (~12 ft from each coconut trunk). Sow certified PKM-1 seed in 1.5 ft pit (FYM + 100 g neem cake + 50 g SSP). Add peacock guard & pinch tip at ~3 ft height!",
       note: "Market strong right now (~₹115–₹120/kg winter peak). Confirm local picker every 10–15 days from month 7–8."
     },
     {
@@ -159,8 +164,8 @@ window.FARM_DATA = {
     {
       id: "crop-jackfruit",
       name: "Jackfruit (பலா) — Row 15",
-      zone: "South border — full Row 15 (C1–C11)",
-      count: "Row 15 replacement",
+      zone: "South border — full Row 15 (R15-C1 to R15-C12)",
+      count: "12 Jackfruit plants",
       status: "Active",
       planted: "",
       nextStep: "Mulch bases heavily in summer (young jackfruit hates drought on elevated/hard edges). Shape low branching crown so fruits stay reachable & don't shade coconuts.",
@@ -184,8 +189,7 @@ window.FARM_DATA = {
   ],
 
   plannedExpenses: [
-    { id: "plan-clean", date: "2026-12-27", category: "Labour", item: "Palm cleaning @ ₹30/palm (160 active palms)", amount: 4800, note: "Verify mud removed outward, zero green leaves cut, zero trunk cuts" },
-    { id: "plan-mop-ssp", date: "2026-12-27", category: "Fertilizer", item: "1 bag MOP (50 kg) + 1 bag SSP (50 kg)", amount: 3000, note: "Approx. — check printed MRP on both bags" }
+    { id: "plan-clean", date: "2026-12-27", category: "Labour", item: "Palm cleaning @ ₹30/palm (158 coconuts — rounded ₹4,800 if 160)", amount: 4740, note: "Verify exact palm count cleaned! Mud removed outward, zero green leaves cut, zero trunk cuts" }
   ],
 
   defaultChecklist: [
@@ -262,8 +266,8 @@ window.FARM_DATA = {
       who: "Labour (after mud removal)",
       costNote: "Uses purchased stock",
       why: "Dec–Jan is TNAU's second annual split window — prepares your 2.5–3 yr Siranjeevi palms for strong flowering.",
-      steps: "Irrigate a day prior if dry. Spread per palm (1–1.5 ft away from trunk, NOT touching collar): 500 g neem cake + 250–310 g MOP + 250–310 g SSP + 150 g Urea. Mix lightly into topsoil & irrigate immediately.",
-      tamil: "மண் ஈரமாக இருக்கும்போது, மரத்தடியிலிருந்து 1–1.5 அடி தள்ளி வட்டப்பாத்தியில் வேப்பம்புண்ணாக்கு 500 கிராம், MOP 250–310 கிராம், SSP 250–310 கிராம், யூரியா 150 கிராம் தூவி லேசாக மண்ணில் கிளறி உடனே தண்ணீர் விடவும்.",
+      steps: "Irrigate a day prior if dry. Spread per palm (1–1.5 ft away from trunk, NOT touching collar) using your stock (for 158 coconuts): ~506 g neem cake + ~316 g MOP + ~316 g SSP (+ ~195 g Urea once bought at ₹266.50). Mix lightly into topsoil & irrigate immediately.",
+      tamil: "மண் ஈரமாக இருக்கும்போது, மரத்தடியிலிருந்து 1–1.5 அடி தள்ளி வட்டப்பாத்தியில் வேப்பம்புண்ணாக்கு 506 கிராம், MOP 316 கிராம், SSP 316 கிராம் (+ யூரியா 195 கிராம் வாங்கினால்) தூவி லேசாக மண்ணில் கிளறி உடனே தண்ணீர் விடவும்.",
       done: false,
       doneDate: ""
     },
@@ -297,12 +301,12 @@ window.FARM_DATA = {
       id: "chk-moringa-jan30",
       priority: "high",
       category: "Nutrition",
-      title: "Jan 30, 2027: Plant PKM-1 Moringa (NE / North–South gaps between coconut palms)",
+      title: "Jan 30, 2027: Plant PKM-1 Moringa (14 plants/col, 12 ft from each coconut)",
       who: "You + Labour (Scheduled: 2027-01-30)",
-      costNote: "~₹300–₹600 seed + ₹1,000 pit prep (14–28 plants)",
-      why: "Winter drumstick market is strong (~₹115–₹120/kg avg). Along a 15-row North–South edge there are 14 gaps (25 ft each) → 14 plants at 1/gap (~12.5 ft from coconuts) or 28 plants at 2/gap (~8.5 ft from coconuts).",
-      steps: "Dig 1.5×1.5×1.5 ft pits centered between 2 coconut palms. Mix topsoil + 2–3 kg FYM + 100 g neem cake + 50 g SSP. Sow 2 certified PKM-1 seeds/pit (thin to 1 at day 20). Wrap each seedling with a shade-net/thorn guard against peacocks & pinch tip at ~3 ft height!",
-      tamil: "ஜனவரி 30: தென்னை மரங்களுக்கு நடுவில் (14 இடைவெளிகள் — 14 அல்லது 28 கன்றுகள்) 1.5 அடி குழி எடுத்து, தொழு உரம் + 100 கி வேப்பம்புண்ணாக்கு + 50 கி SSP இட்டு PKM-1 முருங்கை விதைக்கவும். மயில்களுக்கு வலை/முள் பாதுகாப்பு வைக்கவும்.",
+      costNote: "~₹300–₹600 seed + ₹1,000 pit prep (14 plants per N–S column)",
+      why: "Confirmed 25×25 ft spacing: 1 plant dead center between 2 coconuts sits ~12.5 ft from each trunk — ideal zero-crowding distance! Along 15 N–S rows = 14 gaps (14 plants/col). Winter drumstick rate is ~₹115–₹120/kg.",
+      steps: "Dig 1.5×1.5×1.5 ft pits centered (~12 ft) between 2 coconut palms. Mix topsoil + 2–3 kg FYM + 100 g neem cake + 50 g SSP. Sow 2 certified PKM-1 seeds/pit (thin to 1 at day 20). Wrap each seedling with a shade-net/thorn guard against peacocks & pinch tip at ~3 ft height!",
+      tamil: "ஜனவரி 30: தென்னை மரங்களுக்கு நடுவில் (12 அடி இடைவெளி — வடக்கு-தெற்கு வரிசையில் 14 கன்றுகள்) 1.5 அடி குழி எடுத்து, தொழு உரம் + 100 கி வேப்பம்புண்ணாக்கு + 50 கி SSP இட்டு PKM-1 முருங்கை விதைக்கவும். மயில்களுக்கு வலை/முள் பாதுகாப்பு வைக்கவும்.",
       done: false,
       doneDate: ""
     },
@@ -312,7 +316,7 @@ window.FARM_DATA = {
       category: "Water",
       title: "Plan Drip Irrigation for Dry Border Rows (Mahogany, R15 Jackfruit, R14 & Moringa)",
       who: "You (Get 1–2 local drip quotes before Feb heat)",
-      costNote: "Single 16 mm lateral + 4 LPH drippers (budget-friendly)",
+      costNote: "~575 ft (175 m) for West+South • ~925 ft (282 m) incl. Moringa row",
       why: "Border rows & elevated R14 dry out much faster than the inner plot — especially before Mar–May summer heat.",
       steps: "Tap a single 16 mm lateral line from your R6-C2 borewell / nearest PVC riser along the South (R14–R15), West (Mahogany R5–R15), and Moringa row. Add a simple manual ball valve so borders can be watered separately when dry.",
       tamil: "ஓர வரிசைகள் (மேற்கு/தெற்கு மகோகனி, R15 பலா, R14, முருங்கை) மண் விரைவாக காய்வதால், R6-C2 போர்வெல்/பைப்பிலிருந்து 16 மி.மீ. சொட்டு நீர் (drip) லைன் போடத் திட்டமிடவும்.",

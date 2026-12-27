@@ -212,7 +212,18 @@
             <div class="farm-map-grid" id="treeGrid"></div>
             <div class="farm-map-compass" id="mapCompassBottom" style="margin-top:6px;margin-bottom:0;"><span>🚪 West Gate (R3–R4)</span><span>↓ Closest to You: West Fence (Col 12, R5–R15)</span><span>SW: No Plant (R14-C11/12)</span></div>
           </div>
-          <p class="small muted mt-12" style="margin-bottom:0;"><strong>Privacy &amp; Storage:</strong> Photos you upload here are auto-compressed and stored directly on <em>this device</em> (IndexedDB) — private and offline.</p>
+          <p class="small muted mt-12" style="margin-bottom:0;"><strong>Privacy &amp; Storage:</strong> All palm remarks, status tags &amp; photos are saved automatically on <em>this device</em> (<code>localStorage</code> + <code>IndexedDB</code>). Use <strong>Export Backup JSON</strong> in Setup anytime to back up remarks.</p>
+        </div>
+
+        <div class="card">
+          <div class="flex-between mb-12">
+            <div>
+              <h2 class="card-title">📝 Saved Palm Remarks Log</h2>
+              <p class="card-sub" style="margin-bottom:0;">Every palm where you saved a remark, issue, or custom note — tap any row to edit or view history.</p>
+            </div>
+            <button class="btn btn-sm" id="btnExportRemarks">⬇️ Export Remarks (.txt)</button>
+          </div>
+          <div id="savedRemarksList"></div>
         </div>
       </section>
 
@@ -249,9 +260,11 @@
           </div>
 
           <div class="field mb-12">
-            <label for="tmNotes">Treatment / Inspection Notes</label>
+            <label for="tmNotes">Treatment / Inspection Remark (saved automatically to history)</label>
             <textarea id="tmNotes" rows="3" placeholder="e.g. Dec 27: Mud cleared outward + Chlorpyrifos 2.5ml/L drenched. Recheck Jan 16."></textarea>
           </div>
+
+          <div id="tmRemarkHistory" class="mb-12"></div>
 
           <div class="topbar-actions mb-12">
             <button class="btn btn-primary btn-sm" id="tmSave">Save Tree Record</button>
@@ -260,11 +273,17 @@
 
           <div style="border-top:1px solid var(--border);padding-top:12px;">
             <div class="flex-between mb-12">
-              <strong style="font-size:0.95rem;">📷 Photo Timeline (Before & After)</strong>
-              <label class="btn btn-sm btn-amber" style="cursor:pointer;">
-                📸 Take / Upload Photo
-                <input type="file" id="tmPhotoInput" accept="image/*" capture="environment" style="display:none;" />
-              </label>
+              <strong style="font-size:0.95rem;">📷 Photo Timeline (Before &amp; After)</strong>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <label class="btn btn-sm btn-amber" style="cursor:pointer;">
+                  📸 Take Photo
+                  <input type="file" id="tmCameraInput" accept="image/*" capture="environment" style="display:none;" />
+                </label>
+                <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+                  🖼️ Gallery / WhatsApp
+                  <input type="file" id="tmPhotoInput" accept="image/*" multiple style="display:none;" />
+                </label>
+              </div>
             </div>
             <div class="field mb-12">
               <input type="text" id="tmPhotoCaption" placeholder="Optional caption before selecting photo (e.g. Termite tubes before cleaning)" style="padding:7px 10px;font-size:0.84rem;" />
@@ -376,8 +395,8 @@
             <div class="field">
               <label for="calcSspType">SSP Type</label>
               <select id="calcSspType">
-                <option value="powder">Powder SSP (₹450/bag)</option>
-                <option value="granulated">Granulated / Fortified SSP (₹750/bag)</option>
+                <option value="powder">Powder SSP (₹780/bag)</option>
+                <option value="granulated">Granulated / Fortified SSP (₹780/bag)</option>
               </select>
             </div>
           </div>
