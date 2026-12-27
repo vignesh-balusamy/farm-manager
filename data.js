@@ -22,9 +22,9 @@ window.FARM_DATA = {
     budgetMode: "budget", // budget | balanced | full
     prices: {
       mop50: 2200,
-      ssp50Powder: 780,
-      ssp50Granulated: 780,
-      sspType: "powder", // powder | granulated
+      ssp50Powder: 500,
+      ssp50Granulated: 790,
+      sspType: "granulated", // powder | granulated
       urea45: 266.5, // Legal statutory pan-India MRP
       neemCakeKg: 40,
       npk102626_50: 2500, // User's shop quote for comparison
@@ -41,7 +41,7 @@ window.FARM_DATA = {
       { date: "2026-06-01", tag: "Land Prep", text: "Rotavator ploughing done once in 2026 (₹9,000). Farm shed started (₹30,000 spent; side walls & floor incomplete)." },
       { date: "2026-12-26", tag: "Issue", text: "Active termite & rhinoceros beetle attacks; labourers stacked 0.5–1 ft mud against palm bases. Spent ~₹12k on Monocrotophos over 3 yrs (stop immediately — hazardous & prohibited!). Bought 80 kg neem cake @ ₹40/kg (₹3,200). Dec 27 plan: ₹30/palm cleaning + 1 MOP + 1 SSP (~₹3,000)." },
       { date: "2026-12-26", tag: "Expansion", text: "Planned PKM-1 Moringa (drumstick) low-cost pilot between 2 coconut palms along the North-East row (keep 8–10 ft clear from trunks, pinch at ~3 ft height)." },
-      { date: "2026-12-27", tag: "Fertilizer", text: "Bought 1 bag (50 kg) Imported MOP @ ₹2,200 and 1 bag (50 kg) Powder SSP @ ₹780 (total ₹2,980). For 158 coconuts: ~316 g MOP + ~316 g SSP + ~506 g neem cake per palm." }
+      { date: "2026-12-27", tag: "Fertilizer", text: "Bought 1 bag (50 kg) Imported MOP @ ₹2,200 (MRP) and 1 bag (50 kg) Granular SSP @ ₹790 (MRP) — total ₹2,990. For 158 coconuts: ~316 g MOP + ~316 g SSP + ~506 g neem cake per palm." }
     ]
   },
 
@@ -57,8 +57,8 @@ window.FARM_DATA = {
     { id: "exp-2026-mono", date: "2026-11-15", category: "Pest Control", item: "Monocrotophos (~3 yrs total)", amount: 12000, note: "STOP using — Govt 2023 prohibition order / highly toxic! Switch to IPM (naphthalene+sand, neem, Metarhizium)." },
     { id: "exp-2025-labour", date: "2025-12-01", category: "Labour", item: "Prior manpower / labour (total as of Dec 2026)", amount: 20000, note: "Historical cumulative spend" },
     { id: "exp-2026-neem", date: "2026-12-26", category: "Manure", item: "Neem cake (80 kg @ ₹40/kg)", amount: 3200, note: "506 g per palm for 158 mapped coconut palms" },
-    { id: "exp-2026-mop", date: "2026-12-27", category: "Fertilizer", item: "MOP — 1 bag (50 kg)", amount: 2200, note: "Bought Dec 27 (~316 g/palm for 158 coconuts)" },
-    { id: "exp-2026-ssp", date: "2026-12-27", category: "Fertilizer", item: "Powder SSP — 1 bag (50 kg)", amount: 780, note: "Bought Dec 27 (~316 g/palm for 158 coconuts)" }
+    { id: "exp-2026-mop", date: "2026-12-27", category: "Fertilizer", item: "MOP — 1 bag (50 kg)", amount: 2200, note: "Printed MRP • Bought Dec 27 (~316 g/palm for 158 coconuts)" },
+    { id: "exp-2026-ssp", date: "2026-12-27", category: "Fertilizer", item: "Granular SSP — 1 bag (50 kg)", amount: 790, note: "Printed MRP • Bought Dec 27 (~316 g/palm for 158 coconuts)" }
   ],
 
   // Real layout from Vignesh's hand-drawn paper map (Dec 26, 2026)

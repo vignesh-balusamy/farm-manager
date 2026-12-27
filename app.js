@@ -1026,17 +1026,37 @@
     return { active, buffer, denom, perPalm, totalPerPalmG, mixNow, mixTotalKg, keepAside };
   }
 
+  function buildMixTamilMessage(d) {
+    return `🌴 தென்னை உரம் போடும் அளவு (${d.active} மரங்கள்)\n\n` +
+      `📦 முதலில் தனியாக எடுத்து வைக்க வேண்டியது (அடுத்து பயன்படுத்த — ஈரம் படாமல் தனி மூட்டையில் கட்டி வைக்கவும்):\n` +
+      `• MOP: ${d.keepAside.mop} கிலோ\n` +
+      `• குருணை SSP: ${d.keepAside.ssp} கிலோ\n` +
+      `• வேப்பம்புண்ணாக்கு: ${d.keepAside.neem} கிலோ\n\n` +
+      `✅ இப்போது தார்பாயில் நன்றாகக் கலக்க வேண்டியது:\n` +
+      `• MOP: ${d.mixNow.mop} கிலோ\n` +
+      `• குருணை SSP: ${d.mixNow.ssp} கிலோ\n` +
+      `• வேப்பம்புண்ணாக்கு: ${d.mixNow.neem} கிலோ\n` +
+      `(மொத்தம்: ${d.mixTotalKg} கிலோ)\n\n` +
+      `👉 போடும் முறை:\n` +
+      `1. மண் காய்ந்திருந்தால் முதலில் லேசாகத் தண்ணீர் விட்டு, மண் ஈரமாக இருக்கவும் (தண்ணீர் தேங்கி நிற்கக் கூடாது).\n` +
+      `2. மரத்தடியில் உள்ள மண்ணை நீக்கிய பின், மரத்தடியிலிருந்து 1 முதல் 1½ அடி தள்ளி வட்டமாகப் போடவும். (மரத்தின் மேல் படக் கூடாது.)\n` +
+      `3. 1 மரத்திற்கு சுமார் ${(d.totalPerPalmG / 1000).toFixed(2)} கிலோ (ஒரு அளவு டப்பாவில் எடுத்துப் போடலாம்).\n` +
+      `4. தூவிய பிறகு லேசாக மண்ணால் மூடி, உடனே லேசாகத் தண்ணீர் விடவும்.`;
+  }
+
   function renderBatchMixCalc() {
     const el = document.getElementById("batchMixResults");
     if (!el) return;
     const d = getBatchMixData();
+    const waBtn = document.getElementById("btnShareMixWA");
+    if (waBtn) waBtn.href = `https://wa.me/?text=${encodeURIComponent(buildMixTamilMessage(d))}`;
     el.innerHTML = `
       <div class="grid-2 mb-12">
         <div style="border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--surface-tint);">
           <strong style="color:var(--primary);">✅ Mix NOW on Dry Tarpaulin (${d.active} active palms)</strong>
           <table style="margin-top:8px;">
             <tr><td>MOP (Potash)</td><td><strong>${d.mixNow.mop} kg</strong></td><td class="small muted">${d.perPalm.mopG} g/palm</td></tr>
-            <tr><td>Powder SSP</td><td><strong>${d.mixNow.ssp} kg</strong></td><td class="small muted">${d.perPalm.sspG} g/palm</td></tr>
+            <tr><td>Granular SSP</td><td><strong>${d.mixNow.ssp} kg</strong></td><td class="small muted">${d.perPalm.sspG} g/palm</td></tr>
             <tr><td>Neem Cake</td><td><strong>${d.mixNow.neem} kg</strong></td><td class="small muted">${d.perPalm.neemG} g/palm</td></tr>
             <tr><td><strong>Total Mix / Scoop</strong></td><td><strong>${d.mixTotalKg} kg</strong></td><td><strong>${(d.totalPerPalmG / 1000).toFixed(2)} kg/palm</strong></td></tr>
           </table>
@@ -1045,7 +1065,7 @@
           <strong style="color:var(--amber);">📦 Keep Aside Separately (${d.buffer} buffer palms)</strong>
           <table style="margin-top:8px;">
             <tr><td>MOP (sealed dry bag)</td><td><strong>${d.keepAside.mop} kg</strong></td></tr>
-            <tr><td>Powder SSP (sealed dry bag)</td><td><strong>${d.keepAside.ssp} kg</strong></td></tr>
+            <tr><td>Granular SSP (sealed dry bag)</td><td><strong>${d.keepAside.ssp} kg</strong></td></tr>
             <tr><td>Neem Cake (sealed dry bag)</td><td><strong>${d.keepAside.neem} kg</strong></td></tr>
           </table>
           <div class="small muted mt-12">Do <strong>not</strong> pre-mix the leftover! Stored separately in dry tied bags, each lasts <strong>6–12+ months</strong> (ready for Jan 30 PKM-1 Moringa pits).</div>
@@ -1053,7 +1073,7 @@
       </div>
       <div class="alert-banner alert-green" style="margin-bottom:0;">
         <span>💧</span>
-        <div class="small"><strong>Best Wet-Soil Application Sequence:</strong> (1) Irrigate first &amp; wait until soil is <strong>moist/damp</strong> (no standing puddle). (2) Spread <strong>~${(d.totalPerPalmG / 1000).toFixed(2)} kg mix</strong> in a ring <strong>1–1.5 ft from the cleaned trunk</strong> (never touch collar). (3) Lightly rake topsoil over the powder SSP. (4) Give a <strong>light follow-up watering</strong>. <em>(Mixed pile: use same day or within 1–2 days; max 1–2 weeks if bone-dry sealed.)</em></div>
+        <div class="small"><strong>Best Wet-Soil Application Sequence:</strong> (1) Irrigate first &amp; wait until soil is <strong>moist/damp</strong> (no standing puddle). (2) Spread <strong>~${(d.totalPerPalmG / 1000).toFixed(2)} kg mix</strong> in a ring <strong>1–1.5 ft from the cleaned trunk</strong> (never touch collar). (3) Lightly rake topsoil over the fertilizer mix. (4) Give a <strong>light follow-up watering</strong>. <em>(Mixed pile: use same day or within 1–2 days; max 1–2 weeks if bone-dry sealed.)</em></div>
       </div>
     `;
   }
@@ -1752,13 +1772,7 @@
     if (btnCopyMix) {
       btnCopyMix.addEventListener("click", () => {
         const d = getBatchMixData();
-        const msg = `🌴 உரக் கலவை (${d.active} மரங்கள் — தனியாக வைக்க வேண்டியது + உடனே கலப்பது):\n\n` +
-          `📦 தனியாக உலர வைக்க (பப்பர்/முருங்கை):\n` +
-          `• MOP: ${d.keepAside.mop} கிலோ | SSP: ${d.keepAside.ssp} கிலோ | வேப்பம்புண்ணாக்கு: ${d.keepAside.neem} கிலோ\n\n` +
-          `✅ இப்போது தார்பாயில் கலக்க வேண்டியது:\n` +
-          `• MOP: ${d.mixNow.mop} கிலோ + தூள் SSP: ${d.mixNow.ssp} கிலோ + வேப்பம்புண்ணாக்கு: ${d.mixNow.neem} கிலோ = ${d.mixTotalKg} கிலோ\n` +
-          `• 1 மரத்திற்கு: ~${(d.totalPerPalmG / 1000).toFixed(2)} கிலோ (மரத்தடியிலிருந்து 1–1.5 அடி தள்ளி ஈரமான பாத்தியில் தூவி, லேசாக மண்ணால் மூடி உடனே தண்ணீர் விடவும்!)`;
-        copyText(msg, "Tamil batch mix instructions copied!");
+        copyText(buildMixTamilMessage(d), "Tamil batch mix instructions copied!");
       });
     }
 

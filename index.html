@@ -399,7 +399,10 @@
               <h2 class="card-title">🪣 Batch Mix &amp; "Keep Aside" Calculator (Tarpaulin Ready)</h2>
               <p class="card-sub" style="margin-bottom:0;">Splits your stock into <strong>Mix Now</strong> (for active palms) + <strong>Keep Aside Dry</strong> (buffer / Jan 30 Moringa) with exact per-palm scoop weight.</p>
             </div>
-            <button type="button" class="btn btn-sm btn-primary" id="btnCopyMixTamil">📲 Copy Tamil Mix Line</button>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button type="button" class="btn btn-sm btn-primary" id="btnCopyMixTamil">📲 Copy Tamil</button>
+              <a class="btn btn-sm" id="btnShareMixWA" target="_blank" rel="noopener" style="background:#25D366;border-color:#25D366;color:#fff;text-decoration:none;">💬 Send on WhatsApp</a>
+            </div>
           </div>
           <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));">
             <div class="field">
@@ -453,8 +456,8 @@
             <div class="field">
               <label for="calcSspType">SSP Type</label>
               <select id="calcSspType">
-                <option value="powder">Powder SSP (₹780/bag)</option>
-                <option value="granulated">Granulated / Fortified SSP (₹780/bag)</option>
+                <option value="powder">Powder SSP (~₹500/bag)</option>
+                <option value="granulated" selected>Granular SSP (₹790 MRP)</option>
               </select>
             </div>
           </div>
