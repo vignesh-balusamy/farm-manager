@@ -235,7 +235,7 @@
       }
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return {
+      const merged = {
         ...defaultState(),
         ...parsed,
         profile: {
@@ -247,6 +247,33 @@
           }
         }
       };
+
+      // One-time safe sync for Dec 27 MOP (₹2,200), Granular SSP (₹790), Cleaning Advance (₹500) & ₹3,450 balance
+      // NEVER touches merged.trees / saved palm comments!
+      if (!merged.dec27Synced) {
+        if (!Array.isArray(merged.expenses)) merged.expenses = [];
+        const addIds = ["exp-2026-mop", "exp-2026-ssp", "exp-2026-clean-adv"];
+        addIds.forEach((id) => {
+          if (!merged.expenses.some((e) => e.id === id)) {
+            const def = window.FARM_DATA.defaultExpenses.find((e) => e.id === id);
+            if (def) merged.expenses.push(deepClone(def));
+          }
+        });
+        if (!Array.isArray(merged.plannedExpenses)) merged.plannedExpenses = [];
+        merged.plannedExpenses = merged.plannedExpenses.filter((pe) => pe.id !== "plan-mop-ssp");
+        const cleanPlan = merged.plannedExpenses.find((pe) => pe.id === "plan-clean");
+        const defClean = (window.FARM_DATA.plannedExpenses || []).find((pe) => pe.id === "plan-clean");
+        if (cleanPlan && defClean && (cleanPlan.amount === 4740 || cleanPlan.amount === 4800)) {
+          Object.assign(cleanPlan, deepClone(defClean));
+        }
+        merged.profile.prices.sspType = "granulated";
+        merged.profile.prices.ssp50Granulated = 790;
+        merged.profile.prices.mop50 = 2200;
+        merged.dec27Synced = true;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      }
+
+      return merged;
     } catch (e) {
       return defaultState();
     }
