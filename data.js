@@ -41,7 +41,8 @@ window.FARM_DATA = {
       { date: "2026-06-01", tag: "Land Prep", text: "Rotavator ploughing done once in 2026 (₹9,000). Farm shed started (₹30,000 spent; side walls & floor incomplete)." },
       { date: "2026-12-26", tag: "Issue", text: "Active termite & rhinoceros beetle attacks; labourers stacked 0.5–1 ft mud against palm bases. Spent ~₹12k on Monocrotophos over 3 yrs (stop immediately — hazardous & prohibited!). Bought 80 kg neem cake @ ₹40/kg (₹3,200). Dec 27 plan: ₹30/palm cleaning + 1 MOP + 1 SSP (~₹3,000)." },
       { date: "2026-12-26", tag: "Expansion", text: "Planned PKM-1 Moringa (drumstick) low-cost pilot between 2 coconut palms along the North-East row (keep 8–10 ft clear from trunks, pinch at ~3 ft height)." },
-      { date: "2026-12-27", tag: "Fertilizer", text: "Bought 1 bag (50 kg) Imported MOP @ ₹2,200 (MRP) and 1 bag (50 kg) Granular SSP @ ₹790 (MRP) — total ₹2,990. For 158 coconuts: ~316 g MOP + ~316 g SSP + ~506 g neem cake per palm." }
+      { date: "2026-12-27", tag: "Fertilizer", text: "Bought 1 bag (50 kg) Imported MOP @ ₹2,200 (MRP) and 1 bag (50 kg) Granular SSP @ ₹790 (MRP) — total ₹2,990. For 158 coconuts: ~316 g MOP + ~316 g SSP + ~506 g neem cake per palm." },
+      { date: "2026-12-27", tag: "Labour", text: "Cleaning rate finalized @ ₹25/palm (saves ₹790 vs ₹30/palm!). Cleaned 11 palms today (work value ₹275). Paid ₹500 advance (₹225 credit toward remaining 147 palms; balance ₹3,450 due on completion)." }
     ]
   },
 
@@ -58,7 +59,8 @@ window.FARM_DATA = {
     { id: "exp-2025-labour", date: "2025-12-01", category: "Labour", item: "Prior manpower / labour (total as of Dec 2026)", amount: 20000, note: "Historical cumulative spend" },
     { id: "exp-2026-neem", date: "2026-12-26", category: "Manure", item: "Neem cake (80 kg @ ₹40/kg)", amount: 3200, note: "506 g per palm for 158 mapped coconut palms" },
     { id: "exp-2026-mop", date: "2026-12-27", category: "Fertilizer", item: "MOP — 1 bag (50 kg)", amount: 2200, note: "Printed MRP • Bought Dec 27 (~316 g/palm for 158 coconuts)" },
-    { id: "exp-2026-ssp", date: "2026-12-27", category: "Fertilizer", item: "Granular SSP — 1 bag (50 kg)", amount: 790, note: "Printed MRP • Bought Dec 27 (~316 g/palm for 158 coconuts)" }
+    { id: "exp-2026-ssp", date: "2026-12-27", category: "Fertilizer", item: "Granular SSP — 1 bag (50 kg)", amount: 790, note: "Printed MRP • Bought Dec 27 (~316 g/palm for 158 coconuts)" },
+    { id: "exp-2026-clean-adv", date: "2026-12-27", category: "Labour", item: "Palm cleaning advance (11/158 done @ ₹25/palm)", amount: 500, note: "Work done: 11 × ₹25 = ₹275 • Advance credit: ₹225 • Balance remaining: ₹3,450" }
   ],
 
   // Real layout from Vignesh's hand-drawn paper map (Dec 26, 2026)
@@ -189,7 +191,7 @@ window.FARM_DATA = {
   ],
 
   plannedExpenses: [
-    { id: "plan-clean", date: "2026-12-27", category: "Labour", item: "Palm cleaning @ ₹30/palm (158 coconuts — rounded ₹4,800 if 160)", amount: 4740, note: "Verify exact palm count cleaned! Mud removed outward, zero green leaves cut, zero trunk cuts" }
+    { id: "plan-clean", date: "2026-12-27", category: "Labour", item: "Palm cleaning balance (147 palms left @ ₹25/palm, less ₹225 advance)", amount: 3450, note: "Full job: 158 × ₹25 = ₹3,950 • ₹500 already paid (11 done = ₹275 + ₹225 credit)" }
   ],
 
   defaultChecklist: [
