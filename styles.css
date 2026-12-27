@@ -1164,6 +1164,58 @@ tr:last-child td {
   color: var(--text-muted);
 }
 
+/* 10-Day Weather Strip & Activity Checker */
+.weather-strip {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(84px, 1fr));
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.w-day {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 8px 6px;
+  background: var(--surface-soft);
+  text-align: center;
+  font-size: 0.74rem;
+}
+
+.w-day.rain-risk {
+  background: #EDF4FA;
+  border-color: #9BC2DF;
+}
+
+.w-day.hot-day {
+  background: #FDF3E7;
+  border-color: #EBC89A;
+}
+
+.w-icon {
+  font-size: 1.35rem;
+  line-height: 1.25;
+  margin: 2px 0;
+}
+
+.w-temp {
+  font-weight: 700;
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.w-rain {
+  font-size: 0.68rem;
+  color: #1D6494;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.weather-checker {
+  border-top: 1px dashed var(--border);
+  padding-top: 12px;
+}
+
 /* Monthly Calendar Grid View */
 .cal-weekdays {
   display: grid;

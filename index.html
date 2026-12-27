@@ -81,6 +81,39 @@
 
         <div id="urgentBanners"></div>
 
+        <div class="card mb-12" id="weatherCard">
+          <div class="flex-between mb-12">
+            <div>
+              <h2 class="card-title">🌦️ 10-Day Weather &amp; Smart Activity Advisor (Peravurani)</h2>
+              <p class="card-sub" style="margin-bottom:0;" id="weatherMeta">Loading live 10-day forecast (Open-Meteo, free &amp; no API key)...</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btnRefreshWeather">↻ Refresh</button>
+          </div>
+          <div class="weather-strip" id="weatherStrip"></div>
+          <div id="weatherAdvice" class="mt-12"></div>
+
+          <div class="weather-checker mt-12">
+            <div class="small" style="font-weight:700;color:var(--primary);margin-bottom:6px;">🤔 Check My Planned Activity Against the Weather</div>
+            <div class="form-grid" style="margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+              <div class="field">
+                <label for="wcActivity">Activity</label>
+                <select id="wcActivity">
+                  <option value="fertilizer">Apply Fertilizer (MOP / SSP / Urea)</option>
+                  <option value="watering">Irrigation / Watering</option>
+                  <option value="sowing">Sow Intercrop / PKM-1 Moringa</option>
+                  <option value="ploughing">Clean Basins / Brush Cutter / Plough</option>
+                  <option value="spray">Spray Neem Oil / Termite Drench</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="wcDate">Planned Date (Next 10 Days)</label>
+                <select id="wcDate"></select>
+              </div>
+            </div>
+            <div id="wcVerdict"></div>
+          </div>
+        </div>
+
         <div class="grid-4 mb-12" id="todayStats"></div>
 
         <div class="card">

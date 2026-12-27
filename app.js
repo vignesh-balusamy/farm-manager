@@ -845,6 +845,198 @@
     renderChecklist();
     renderMonthCalendar();
     renderTimeline();
+    renderWeatherUI();
+  }
+
+  // --- 10-DAY LIVE WEATHER (Open-Meteo, Peravurani 10.295°N, 79.185°E) ---
+  const WEATHER_CACHE_KEY = "vignesh_weather_cache_v1";
+  let weatherDays = [];
+  let weatherFetchedAt = "";
+
+  function loadWeatherCache() {
+    try {
+      const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function wmoInfo(code) {
+    if (code === 0) return { icon: "☀️", text: "Clear" };
+    if (code <= 2) return { icon: "⛅", text: "Partly Cloudy" };
+    if (code === 3) return { icon: "☁️", text: "Cloudy" };
+    if (code <= 49) return { icon: "🌫️", text: "Fog" };
+    if (code <= 59) return { icon: "🌦️", text: "Drizzle" };
+    if (code <= 69) return { icon: "🌧️", text: "Rain" };
+    if (code <= 84) return { icon: "🌧️", text: "Showers" };
+    return { icon: "⛈️", text: "Thunderstorm" };
+  }
+
+  async function fetchWeather(force = false) {
+    const cached = loadWeatherCache();
+    const TWO_HOURS = 2 * 60 * 60 * 1000;
+    if (!force && cached && Array.isArray(cached.days) && cached.days.length && (Date.now() - (cached.ts || 0)) < TWO_HOURS) {
+      weatherDays = cached.days;
+      weatherFetchedAt = cached.fetchedAt || "";
+      renderWeatherUI();
+      return;
+    }
+    const metaEl = document.getElementById("weatherMeta");
+    if (metaEl && !weatherDays.length) metaEl.textContent = "Fetching live 10-day forecast for Peravurani...";
+
+    try {
+      const url = "https://api.open-meteo.com/v1/forecast?latitude=10.295&longitude=79.185&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,windspeed_10m_max&forecast_days=10&timezone=Asia%2FKolkata";
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const d = data.daily || {};
+      weatherDays = (d.time || []).map((iso, i) => ({
+        date: iso,
+        code: d.weathercode[i] ?? 0,
+        tMax: Math.round(d.temperature_2m_max[i] ?? 0),
+        tMin: Math.round(d.temperature_2m_min[i] ?? 0),
+        rainMm: Number((d.precipitation_sum[i] ?? 0).toFixed(1)),
+        rainProb: Math.round(d.precipitation_probability_max[i] ?? 0),
+        windKmh: Math.round(d.windspeed_10m_max[i] ?? 0)
+      }));
+      weatherFetchedAt = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), fetchedAt: weatherFetchedAt, days: weatherDays }));
+      renderWeatherUI();
+    } catch (e) {
+      if (cached && Array.isArray(cached.days) && cached.days.length) {
+        weatherDays = cached.days;
+        weatherFetchedAt = `${cached.fetchedAt || ""} (offline cache)`;
+        renderWeatherUI();
+      } else if (metaEl) {
+        metaEl.textContent = "Offline / could not fetch live weather right now. Tap ↻ Refresh once online.";
+      }
+    }
+  }
+
+  function evaluateActivityDay(activity, day, idx) {
+    const nextDay = weatherDays[idx + 1];
+    const nextRain = nextDay ? nextDay.rainMm : 0;
+    const nextProb = nextDay ? nextDay.rainProb : 0;
+
+    if (activity === "fertilizer") {
+      if (day.rainMm >= 8 || day.rainProb >= 65) {
+        return { level: "danger", label: "RESCHEDULE", msg: `High rain risk (${day.rainProb}%, ${day.rainMm} mm) — heavy rain washes MOP/SSP/Urea away before roots absorb it.` };
+      }
+      if (nextRain >= 12 || nextProb >= 75) {
+        return { level: "amber", label: "CAUTION", msg: `Day itself looks okay, but heavy rain expected the next day (${nextProb}%, ${nextRain} mm) — better to wait until rain passes.` };
+      }
+      if (day.rainMm >= 1 && day.rainMm < 6) {
+        return { level: "good", label: "GREAT DAY", msg: `Light drizzle/moisture (${day.rainMm} mm) actually helps dissolve nutrients into the root zone!` };
+      }
+      return { level: "good", label: "GOOD DAY", msg: `Dry & manageable (${day.rainProb}% rain, ${day.tMax}°C). Irrigate lightly before & after applying.` };
+    }
+    if (activity === "watering") {
+      if (day.rainMm >= 6 || day.rainProb >= 70) {
+        return { level: "amber", label: "SKIP / REDUCE", msg: `Expected rain (${day.rainProb}%, ${day.rainMm} mm) — save pump power & avoid waterlogging young collars!` };
+      }
+      if (day.tMax >= 33 && day.rainMm < 1) {
+        return { level: "danger", label: "WATER WELL", msg: `Hot & dry (${day.tMax}°C, ${day.rainProb}% rain) — keep basins moist & mulch borders (especially R14!).` };
+      }
+      return { level: "good", label: "NORMAL CYCLE", msg: `Standard watering check (4-in. finger test inside basin).` };
+    }
+    if (activity === "sowing") {
+      if (day.rainMm >= 15 || day.rainProb >= 80) {
+        return { level: "danger", label: "WAIT", msg: `Heavy rain risk (${day.rainMm} mm) can wash out PKM-1 / pulse seeds & rot sprouts.` };
+      }
+      if (day.rainMm >= 2 && day.rainMm < 12) {
+        return { level: "good", label: "IDEAL SOWING", msg: `Gentle moisture (${day.rainMm} mm) — great germination window (put peacock guard on Day 1!).` };
+      }
+      return { level: "amber", label: "PRE-IRRIGATE", msg: `Dry forecast (${day.rainProb}% rain) — water pits first before sowing seeds.` };
+    }
+    if (activity === "ploughing") {
+      if (day.rainMm >= 5 || day.rainProb >= 55) {
+        return { level: "danger", label: "RESCHEDULE", msg: `Wet soil risk (${day.rainProb}%, ${day.rainMm} mm) — mud sticks to tools & compacts soil around roots.` };
+      }
+      return { level: "good", label: "GREAT DAY", msg: `Dry footing (${day.rainProb}% rain) — ideal for basin cleaning, mud removal & brush cutter.` };
+    }
+    // spray / drench
+    if (day.rainProb >= 45 || day.rainMm >= 3) {
+      return { level: "danger", label: "AVOID SPRAY", msg: `Rain chance (${day.rainProb}%, ${day.rainMm} mm) will wash neem oil / termite drench off before it works.` };
+    }
+    if (day.windKmh >= 22) {
+      return { level: "amber", label: "WINDY", msg: `Strong wind (${day.windKmh} km/h) causes spray drift — spray early morning when calm.` };
+    }
+    return { level: "good", label: "SAFE TO SPRAY", msg: `Calm & dry (${day.windKmh} km/h wind, ${day.rainProb}% rain) — ideal for neem oil or termite spot drench.` };
+  }
+
+  function renderWeatherChecker() {
+    const sel = document.getElementById("wcDate");
+    const actSel = document.getElementById("wcActivity");
+    const out = document.getElementById("wcVerdict");
+    if (!sel || !actSel || !out || !weatherDays.length) return;
+
+    if (sel.options.length !== weatherDays.length) {
+      sel.innerHTML = weatherDays.map((d, i) => {
+        const dt = new Date(d.date + "T00:00:00");
+        const lbl = dt.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+        return `<option value="${i}">${lbl} — ${d.rainProb}% rain</option>`;
+      }).join("");
+    }
+    const idx = Math.min(weatherDays.length - 1, Math.max(0, Number(sel.value) || 0));
+    const act = actSel.value || "fertilizer";
+    const res = evaluateActivityDay(act, weatherDays[idx], idx);
+    const cls = res.level === "danger" ? "alert-danger" : res.level === "amber" ? "alert-amber" : "alert-green";
+
+    let altNote = "";
+    if (res.level !== "good") {
+      const betterIdx = weatherDays.findIndex((d, i) => i >= idx && evaluateActivityDay(act, d, i).level === "good");
+      if (betterIdx !== -1) {
+        const bDate = new Date(weatherDays[betterIdx].date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+        altNote = ` <strong>Better alternative: ${bDate}</strong> (${weatherDays[betterIdx].rainProb}% rain, ${weatherDays[betterIdx].tMax}°C).`;
+      }
+    }
+    out.innerHTML = `<div class="alert-banner ${cls}" style="margin-bottom:0;"><span>${res.level === "good" ? "✅" : res.level === "amber" ? "⚠️" : "🛑"}</span><div class="small"><strong>${res.label}:</strong> ${res.msg}${altNote}</div></div>`;
+  }
+
+  function renderWeatherUI() {
+    const strip = document.getElementById("weatherStrip");
+    const meta = document.getElementById("weatherMeta");
+    const adv = document.getElementById("weatherAdvice");
+    if (!strip || !meta || !adv) return;
+    if (!weatherDays.length) return;
+
+    const rainyDays = weatherDays.filter((d) => d.rainMm >= 5 || d.rainProb >= 55);
+    const hotDays = weatherDays.filter((d) => d.tMax >= 33 && d.rainMm < 1);
+    meta.textContent = `Peravurani (10.30°N, 79.19°E) • Updated ${weatherFetchedAt} • ${rainyDays.length} rainy-risk day(s) in next 10 days`;
+
+    strip.innerHTML = weatherDays.map((d) => {
+      const info = wmoInfo(d.code);
+      const dt = new Date(d.date + "T00:00:00");
+      const dayLbl = dt.toLocaleDateString("en-IN", { weekday: "short" });
+      const dateLbl = dt.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+      const cls = d.rainMm >= 5 || d.rainProb >= 55 ? "rain-risk" : d.tMax >= 33 ? "hot-day" : "";
+      return `
+        <div class="w-day ${cls}" title="${esc(info.text)} • Wind ${d.windKmh} km/h • Rain ${d.rainMm} mm">
+          <div style="font-weight:700;">${esc(dayLbl)}</div>
+          <div class="small muted">${esc(dateLbl)}</div>
+          <div class="w-icon">${info.icon}</div>
+          <div class="w-temp">${d.tMax}° / ${d.tMin}°</div>
+          <div class="w-rain">💧 ${d.rainProb}%${d.rainMm > 0 ? ` · ${d.rainMm}mm` : ""}</div>
+        </div>
+      `;
+    }).join("");
+
+    // Smart top-level summary alerts across next 10 days
+    const tips = [];
+    if (rainyDays.length) {
+      const listStr = rainyDays.slice(0, 3).map((d) => new Date(d.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })).join(", ");
+      tips.push(`<strong>🌧️ Rain Alert (${listStr}):</strong> Hold off applying MOP/SSP/Urea or spraying right before rain — reschedule to a dry day so nutrients don't wash out! Good window to skip pumping.`);
+    } else {
+      tips.push(`<strong>☀️ Clear 10-Day Window:</strong> Good time for basin cleaning, termite drenching, mud removal, and your MOP + SSP + Neem Cake split (just irrigate lightly before &amp; after).`);
+    }
+    if (hotDays.length >= 4) {
+      tips.push(`<strong>🔥 Heat Alert (${hotDays.length} hot days ≥33°C):</strong> Watch dry <strong>R14 hard soil</strong> &amp; border rows — keep basins mulched and steady!`);
+    }
+    adv.innerHTML = `<div class="alert-banner ${rainyDays.length ? "alert-amber" : "alert-green"}" style="margin-bottom:0;flex-direction:column;gap:4px;">${tips.map((t) => `<div class="small">${t}</div>`).join("")}</div>`;
+
+    renderWeatherChecker();
   }
 
   function toIsoDate(d) {
@@ -1775,6 +1967,14 @@
       });
     }
 
+    // Weather checker & refresh listeners
+    const btnRefreshW = document.getElementById("btnRefreshWeather");
+    if (btnRefreshW) btnRefreshW.addEventListener("click", () => fetchWeather(true));
+    ["wcActivity", "wcDate"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("change", renderWeatherChecker);
+    });
+
     // Monthly Calendar Navigation
     const calPrev = document.getElementById("calPrevBtn");
     const calNext = document.getElementById("calNextBtn");
@@ -2243,4 +2443,5 @@
   initAuthGate();
   bindEvents();
   initRender();
+  fetchWeather(false);
 })();
