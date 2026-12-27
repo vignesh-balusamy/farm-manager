@@ -1066,6 +1066,27 @@ tr:last-child td {
   color: var(--text-muted);
 }
 
+/* Login Gate Overlay */
+.login-gate {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(155deg, #163928 0%, #245A40 55%, #1A422F 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 9999;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 390px;
+  background: #FFFFFF;
+  border-radius: 18px;
+  padding: 26px 24px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+}
+
 /* Modal / Toast */
 .toast {
   position: fixed;

@@ -10,7 +10,30 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Login Gate Overlay (Client-side convenience lock for static hosting) -->
+  <div id="loginGate" class="login-gate">
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+        <img src="./icon.svg" alt="Vignesh's Farm Manager" style="width:46px;height:46px;border-radius:12px;" />
+        <div>
+          <h1 style="margin:0;font-size:1.25rem;color:var(--primary);">Vignesh's Farm Manager</h1>
+          <div class="small muted">Private Operations Portal</div>
+        </div>
+      </div>
+      <div class="field mb-12">
+        <label for="loginUser">Username</label>
+        <input type="text" id="loginUser" placeholder="Enter username" required />
+      </div>
+      <div class="field mb-12">
+        <label for="loginPass">Password</label>
+        <input type="password" id="loginPass" placeholder="Enter password" required />
+      </div>
+      <div id="loginError" class="small" style="color:var(--danger);min-height:18px;margin-bottom:8px;"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Sign In</button>
+    </form>
+  </div>
+
+  <div class="app-shell" id="appShell" style="display:none;">
     <!-- Desktop Sidebar -->
     <aside class="sidebar">
       <div class="brand">
@@ -34,9 +57,10 @@
       </nav>
 
       <div class="sidebar-footer">
-        <div id="sidebarFarmSummary">160 active • 25×25 ft</div>
+        <div id="sidebarFarmSummary">158 active • 25×25 ft</div>
         <span class="pill-mini" id="sidebarAgePill">Loading...</span>
         <div style="margin-top:8px;opacity:0.85;">Works offline • Saved locally</div>
+        <button type="button" class="btn btn-sm" id="btnLockApp" style="margin-top:10px;width:100%;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#fff;">🔒 Lock / Sign Out</button>
       </div>
     </aside>
 

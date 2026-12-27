@@ -1771,11 +1771,71 @@
     renderSettings();
   }
 
+  // --- Client-Side Login Gate (SHA-256 hash; does NOT store plaintext password) ---
+  const AUTH_KEY = "vignesh_farm_auth_ok_v1";
+  const AUTH_HASH = "baf2f4a04aca189c35f3d4dca5677b8ca0e90d11e3df1fd40424071cf15b6817";
+
+  async function sha256Hex(text) {
+    if (window.crypto && window.crypto.subtle) {
+      const buf = new TextEncoder().encode(text);
+      const digest = await window.crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return "";
+  }
+
+  function unlockAppUI() {
+    const gate = document.getElementById("loginGate");
+    const shell = document.getElementById("appShell");
+    if (gate) gate.style.display = "none";
+    if (shell) shell.style.display = "flex";
+  }
+
+  function lockAppUI() {
+    localStorage.removeItem(AUTH_KEY);
+    const gate = document.getElementById("loginGate");
+    const shell = document.getElementById("appShell");
+    if (shell) shell.style.display = "none";
+    if (gate) gate.style.display = "flex";
+    const err = document.getElementById("loginError");
+    if (err) err.textContent = "";
+    const pass = document.getElementById("loginPass");
+    if (pass) pass.value = "";
+  }
+
+  function initAuthGate() {
+    const form = document.getElementById("loginForm");
+    const lockBtn = document.getElementById("btnLockApp");
+    if (lockBtn) lockBtn.addEventListener("click", lockAppUI);
+
+    if (localStorage.getItem(AUTH_KEY) === "1") {
+      unlockAppUI();
+    }
+
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const u = (document.getElementById("loginUser").value || "").trim().toLowerCase();
+        const p = document.getElementById("loginPass").value || "";
+        const err = document.getElementById("loginError");
+        const hash = await sha256Hex(`${u}:${p}`);
+        if (hash === AUTH_HASH) {
+          localStorage.setItem(AUTH_KEY, "1");
+          if (err) err.textContent = "";
+          unlockAppUI();
+        } else {
+          if (err) err.textContent = "Invalid username or password.";
+        }
+      });
+    }
+  }
+
   // Register Service Worker only on http/https (avoid file:// console errors)
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 
+  initAuthGate();
   bindEvents();
   initRender();
 })();

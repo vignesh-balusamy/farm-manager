@@ -1,5 +1,5 @@
 // Thennai Guru — Offline-First Service Worker
-const CACHE_NAME = "vignesh-farm-v24";
+const CACHE_NAME = "vignesh-farm-v25";
 const ASSETS = [
   "./",
   "./index.html",
