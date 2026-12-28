@@ -1,6 +1,6 @@
 # Vignesh's Farming Assistant
 
-Offline-first Progressive Web App (PWA) for managing Vignesh's 2-acre Siranjeevi coconut farm (Peravurani / Thanjavur belt, Tamil Nadu) remotely with monthly visits.
+Offline-first Progressive Web App (PWA) for managing Vignesh's Siranjeevi coconut farm (Koothangudi / Kovilvayal Revenue Village, Aranthangi Taluk, Pudukkottai, Tamil Nadu) remotely with monthly visits.
 
 ## Features
 - **Today & Reminders**: Urgent alerts (mud collar removal, statutory Urea MRP guardrail), priority checklist with Tamil labour lines, 12-month seasonal calendar, and one-click `.ics` export to Google / Phone Calendar.

@@ -848,8 +848,8 @@
     renderWeatherUI();
   }
 
-  // --- 10-DAY LIVE WEATHER (Open-Meteo, Peravurani 10.295°N, 79.185°E) ---
-  const WEATHER_CACHE_KEY = "vignesh_weather_cache_v1";
+  // --- 10-DAY LIVE WEATHER (Open-Meteo, Koothangudi / Kovilvayal, Aranthangi 10.16255°N, 79.04869°E) ---
+  const WEATHER_CACHE_KEY = "vignesh_weather_cache_v2";
   let weatherDays = [];
   let weatherFetchedAt = "";
 
@@ -884,10 +884,10 @@
       return;
     }
     const metaEl = document.getElementById("weatherMeta");
-    if (metaEl && !weatherDays.length) metaEl.textContent = "Fetching live 10-day forecast for Peravurani...";
+    if (metaEl && !weatherDays.length) metaEl.textContent = "Fetching live 10-day forecast for Koothangudi / Kovilvayal (Aranthangi)...";
 
     try {
-      const url = "https://api.open-meteo.com/v1/forecast?latitude=10.295&longitude=79.185&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,windspeed_10m_max&forecast_days=10&timezone=Asia%2FKolkata";
+      const url = "https://api.open-meteo.com/v1/forecast?latitude=10.16255&longitude=79.04869&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,windspeed_10m_max&forecast_days=10&timezone=Asia%2FKolkata";
       const res = await fetch(url);
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
@@ -1004,7 +1004,7 @@
 
     const rainyDays = weatherDays.filter((d) => d.rainMm >= 5 || d.rainProb >= 55);
     const hotDays = weatherDays.filter((d) => d.tMax >= 33 && d.rainMm < 1);
-    meta.textContent = `Peravurani (10.30°N, 79.19°E) • Updated ${weatherFetchedAt} • ${rainyDays.length} rainy-risk day(s) in next 10 days`;
+    meta.textContent = `Koothangudi / Kovilvayal, Aranthangi Taluk (10.16°N, 79.05°E) • Updated ${weatherFetchedAt} • ${rainyDays.length} rainy-risk day(s) in next 10 days`;
 
     strip.innerHTML = weatherDays.map((d) => {
       const info = wmoInfo(d.code);

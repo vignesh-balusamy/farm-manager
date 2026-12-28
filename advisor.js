@@ -272,7 +272,7 @@ window.FarmAdvisor = {
     {
       zone: "Trunk & Mid-Stem",
       symptoms: [
-        { label: "Small holes oozing thick reddish-brown sticky liquid", pestId: "pest-rpw", urgency: "CRITICAL", note: "WARNING: Possible Red Palm Weevil! Do NOT ignore — contact Peravurani/Thanjavur Agri Officer immediately and prevent trunk wounds." },
+        { label: "Small holes oozing thick reddish-brown sticky liquid", pestId: "pest-rpw", urgency: "CRITICAL", note: "WARNING: Possible Red Palm Weevil! Do NOT ignore — contact Aranthangi / Pudukkottai Agri Officer immediately and prevent trunk wounds." },
         { label: "Tool cut or cracked bark at base", pestId: "pest-rpw", urgency: "HIGH", note: "Fresh wounds invite Red Palm Weevil! Seal wound with neem paste/Bordeaux paste/coal tar immediately and warn labour." }
       ]
     },

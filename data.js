@@ -3,8 +3,9 @@
 
 window.FARM_DATA = {
   defaultProfile: {
-    farmName: "Peravurani Siranjeevi Coconut Farm",
-    location: "Peravurani belt, Thanjavur, Tamil Nadu",
+    farmName: "Koothangudi Siranjeevi Coconut Farm",
+    location: "Koothangudi / Kovilvayal Revenue Village, Aranthangi Taluk, Pudukkottai, Tamil Nadu",
+    coordinates: { lat: 10.16255, lon: 79.04869 },
     areaAcres: 2,
     variety: "Siranjeevi (Pasumai Bhoomi, Peravurani)",
     plantedDate: "2024-07-15",
@@ -348,7 +349,7 @@ window.FARM_DATA = {
       title: "Why Potash (K / MOP) Is King for Coconut Palms",
       summary: "If Nitrogen builds the factory (leaves) and Phosphorus builds the foundation (roots), Potassium (Potash) runs the entire business — water pumping, flowering, nut weight, disease armour, and drought survival.",
       highlights: [
-        { label: "Drought Armour", text: "Controls leaf pores (stomata). In hot Peravurani summers (Mar–May), potash-fed palms lose less water and bounce back faster — reducing termite stress too." },
+        { label: "Drought Armour", text: "Controls leaf pores (stomata). In hot Aranthangi / Pudukkottai summers (Mar–May), potash-fed palms lose less water and bounce back faster — reducing termite stress too." },
         { label: "Flowering & Bearing", text: "Your Siranjeevi palms (~2.5 yrs in field) are right at the transition to flowering. Without enough K, young palms delay bearing and drop tiny buttons/nuts." },
         { label: "Nut Size & Kernel", text: "Coconut is a massive Potassium exporter — every harvest pulls K straight out of the soil. Adequate K gives thicker kernel, more water, higher oil %, and heavier nuts." },
         { label: "Pest & Disease Shield", text: "Thickens cell walls and toughens leaf tissue. Low-K palms get much more leaf spot, stem cracking, and mite/caterpillar damage." },
@@ -696,7 +697,7 @@ window.FARM_DATA = {
     }
   ],
 
-  // 12-Month Contextual Calendar Rules (Tamil Nadu Coconut Belt)
+  // 12-Month Contextual Calendar Rules (Aranthangi / Pudukkottai Coconut Belt, TN)
   seasonalPlan: [
     { month: 0, name: "January", season: "NE Post-Monsoon", focus: "Finish Dec–Jan fertilizer split (MOP+SSP+half Urea+Neem cake), clear mud collars, start pre-summer leaf/coir mulching.", reminders: ["Check termite drench 20-day follow-up", "Finish basin mulching before Feb heat"] },
     { month: 1, name: "February", season: "Early Summer", focus: "Begin steady irrigation rhythm before heat spikes. Check inner leaf axils for rhinoceros beetle (45–60 day naphthalene refill).", reminders: ["Refill naphthalene + sand in top 3 axils", "Increase watering frequency in sandy soil"] },
