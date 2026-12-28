@@ -294,7 +294,7 @@ window.FARM_DATA = {
       title: "Plan pre-summer mulching & steady irrigation schedule (Jan–May prep)",
       who: "You + Labour",
       costNote: "Free if using dry leaves/husks",
-      why: "Summer heat in Thanjavur/Peravurani causes termite spikes, root scorch, and button/flower drop if soil dries out.",
+      why: "Summer heat in Aranthangi / Pudukkottai causes termite spikes, root scorch, and button/flower drop if soil dries out.",
       steps: "Collect fallen dry coconut leaves or local coir pith/husks (keep 6 inches clear from trunk base!). Plan consistent watering every 3–5 days in sandy loam (never let soil crack).",
       tamil: "வெயில் காலத்திற்கு முன்பே, மரத்தடியிலிருந்து 6 அங்குலம் தள்ளி வட்டப்பாத்தியில் காய்ந்த ஓலைகள் அல்லது தென்னை மட்டை / காயர் பித் வைத்து மூடாக்கு (mulch) இடத் திட்டமிடவும்.",
       done: false,
@@ -547,7 +547,7 @@ window.FARM_DATA = {
       monthsToHarvest: "10–12 months",
       waterNeed: "High (prefer drip)",
       labourNeed: "Medium (desuckering, propping, harvest)",
-      pros: "Best proven cash earner in Thanjavur/Peravurani coconut farms; adds tons of moist biomass mulch after harvest.",
+      pros: "Best proven cash earner in Aranthangi / Pudukkottai coconut farms; adds tons of moist biomass mulch after harvest.",
       cons: "Needs reliable irrigation & wind propping; shares K & water with palms — must feed banana separately so it doesn't starve palms!",
       tip: "Keep banana at least 6–7 ft away from coconut trunks. Start with just 25–30% of your plot first until watering is rock solid."
     },

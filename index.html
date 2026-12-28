@@ -45,7 +45,8 @@
       </div>
 
       <nav class="nav-list" id="sidebarNav">
-        <button class="nav-btn active" data-tab="today"><span class="nav-icon">📋</span>Today & Reminders</button>
+        <button class="nav-btn active" data-tab="dashboard"><span class="nav-icon">📊</span>Dashboard</button>
+        <button class="nav-btn" data-tab="today"><span class="nav-icon">📋</span>Today & Reminders</button>
         <button class="nav-btn" data-tab="trees"><span class="nav-icon">🌴</span>Trees & Photos</button>
         <button class="nav-btn" data-tab="teacher"><span class="nav-icon">🧑‍🌾</span>Ask Farm Teacher</button>
         <button class="nav-btn" data-tab="calculators"><span class="nav-icon">🧮</span>Fertilizer & Water</button>
@@ -66,8 +67,59 @@
 
     <!-- Main Content -->
     <main class="main">
+      <!-- TAB 0: DASHBOARD (EXECUTIVE INSIGHTS & RECOMMENDATIONS) -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="topbar">
+          <div>
+            <h1 class="page-title">Farm Insights Dashboard</h1>
+            <p class="page-subtitle" id="dashSubtitle">Koothangudi / Kovilvayal, Aranthangi Taluk • Live overview of health, weather, spend &amp; next actions</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="btn btn-sm" data-jump="trees">🌴 Open Map</button>
+            <button class="btn btn-sm btn-primary" data-jump="calculators">🪣 Batch Mix &amp; WhatsApp</button>
+          </div>
+        </div>
+
+        <div class="grid-4 mb-12" id="dashKpiRow"></div>
+
+        <div class="card mb-12">
+          <div class="flex-between mb-12">
+            <div>
+              <h2 class="card-title">🧠 Smart Recommendations (Live Priority Actions)</h2>
+              <p class="card-sub" style="margin-bottom:0;">Auto-computed from your Koothangudi weather, tree health, stock on hand, budget &amp; upcoming dates.</p>
+            </div>
+          </div>
+          <div id="dashRecsList" class="dash-rec-grid"></div>
+        </div>
+
+        <div class="grid-2 mb-12">
+          <div class="card" style="margin-top:0;">
+            <h2 class="card-title">🌴 Orchard Health &amp; Photo Coverage</h2>
+            <p class="card-sub">Live status across your 15×12 mapped farm layout.</p>
+            <div id="dashHealthPanel"></div>
+          </div>
+          <div class="card" style="margin-top:0;">
+            <h2 class="card-title">💰 Financial Snapshot &amp; Annual Savings</h2>
+            <p class="card-sub">One-time capital vs. running spend vs. intercrop profit offset.</p>
+            <div id="dashMoneyPanel"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">⚡ Quick Actions</h2>
+          <div class="topbar-actions mt-12">
+            <button class="btn btn-primary" data-jump="trees">🌴 Tag Palms &amp; Upload Photos</button>
+            <button class="btn btn-amber" data-jump="today">🌦️ 10-Day Weather &amp; Calendar</button>
+            <button class="btn" data-jump="calculators">🧮 Fertilizer / Stock / Water Calc</button>
+            <button class="btn" data-jump="integrated">📈 TN Market Prices &amp; PKM-1</button>
+            <button class="btn" data-jump="log">📒 Expenses &amp; Tamil Labour Sheet</button>
+            <button class="btn" data-jump="teacher">🧑‍🌾 Ask Farm Teacher</button>
+          </div>
+        </div>
+      </section>
+
       <!-- TAB 1: TODAY & REMINDERS -->
-      <section class="tab-panel active" id="tab-today">
+      <section class="tab-panel" id="tab-today">
         <div class="topbar">
           <div>
             <h1 class="page-title">Farm Command Center</h1>
@@ -147,7 +199,7 @@
             <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin-bottom:10px;">
               <div class="field" style="grid-column:1 / -1;">
                 <label for="ntTitle">Task / Reminder Title</label>
-                <input type="text" id="ntTitle" placeholder="e.g. Call Peravurani drip dealer for border quote" required />
+                <input type="text" id="ntTitle" placeholder="e.g. Call Aranthangi drip dealer for border quote" required />
               </div>
               <div class="field">
                 <label for="ntDate">Target Date (optional)</label>
@@ -209,7 +261,7 @@
           <div class="flex-between mb-12">
             <div>
               <h2 class="card-title">🗓️ 12-Month Coconut Care Calendar</h2>
-              <p class="card-sub" style="margin-bottom:0;">Timed for Thanjavur / Peravurani seasons & your monthly visit from Bangalore.</p>
+              <p class="card-sub" style="margin-bottom:0;">Timed for Aranthangi / Pudukkottai seasons & your monthly visit from Bangalore.</p>
             </div>
             <button class="btn btn-sm btn-primary" id="btnExportCalendar2">Download .ics Reminders</button>
           </div>
@@ -940,7 +992,8 @@
 
   <!-- Mobile Bottom Navigation -->
   <nav class="mobile-nav" id="mobileNav">
-    <button class="active" data-tab="today"><span class="nav-icon">📋</span>Today</button>
+    <button class="active" data-tab="dashboard"><span class="nav-icon">📊</span>Home</button>
+    <button data-tab="today"><span class="nav-icon">📋</span>Today</button>
     <button data-tab="trees"><span class="nav-icon">🌴</span>Trees</button>
     <button data-tab="teacher"><span class="nav-icon">🧑‍🌾</span>Teacher</button>
     <button data-tab="calculators"><span class="nav-icon">🧮</span>Calc</button>

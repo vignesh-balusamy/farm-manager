@@ -209,7 +209,7 @@
           role: "bot",
           response: {
             title: "Welcome! I'm Vignesh's Farm Manager — your Operations & Agronomy Guide",
-            answer: "I already know your **2-acre Peravurani plot** (160 active Siranjeevi palms planted July 2024 as 6-month saplings at **25×25 ft** spacing, 2024 maize + 2025 groundnut history, and current termite/beetle/mud-collar issues).",
+            answer: "I already know your **Koothangudi / Kovilvayal (Aranthangi Taluk) plot** (**158 mapped Siranjeevi coconut palms** + 12 Row-15 Jackfruit + R14-C6 Mahogany + West/South Mahogany borders, planted July 2024 as 6-month saplings at **25×25 ft** spacing, ~2.3–2.4 ac, with 2024 maize + 2025 groundnut history, R6-C2 borewell, R4-C3 pole/panel, and current termite/beetle/mud-collar/peacock issues).",
             why: "Ask me anything directly in plain English — like a real agronomy mentor. Start with **'Why potash?'**, **'Termites & mud collar'**, **'Urea ₹500 check'**, **'Watering plan'**, or **'Best extra income'**.",
             steps: [],
             budget: "",
@@ -273,6 +273,12 @@
         merged.profile.prices.ssp50Granulated = 790;
         merged.profile.prices.mop50 = 2200;
         merged.dec27Synced = true;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      }
+
+      // One-time safe sync for welcome chat message (keeps any user messages intact!)
+      if (Array.isArray(merged.chat) && merged.chat.length && merged.chat[0].role === "bot" && merged.chat[0].response && String(merged.chat[0].response.answer || "").includes("Peravurani")) {
+        merged.chat[0].response = defaultState().chat[0].response;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
       }
 
@@ -846,6 +852,142 @@
     renderMonthCalendar();
     renderTimeline();
     renderWeatherUI();
+    renderDashboard();
+  }
+
+  // --- RENDER: DASHBOARD (Executive Insights & Live Recommendations) ---
+  function renderDashboard() {
+    const kpiEl = document.getElementById("dashKpiRow");
+    const recEl = document.getElementById("dashRecsList");
+    const healthEl = document.getElementById("dashHealthPanel");
+    const moneyEl = document.getElementById("dashMoneyPanel");
+    if (!kpiEl || !recEl || !healthEl || !moneyEl) return;
+
+    const p = state.profile;
+    const age = window.FarmAdvisor.getPalmAgeInfo(p);
+    const trees = state.trees || [];
+    const totalTrees = trees.length || 171;
+    const coconuts = trees.filter((t) => !t.species || t.species === "Coconut");
+    const jackCount = trees.filter((t) => t.species === "Jackfruit").length || 12;
+    const mahCount = trees.filter((t) => t.species === "Mahogany").length || 1;
+
+    const hCount = trees.filter((t) => t.status === "healthy").length;
+    const wCount = trees.filter((t) => t.status === "watch").length;
+    const uCount = trees.filter((t) => t.status === "urgent").length;
+    const dCount = trees.filter((t) => t.status === "dead").length;
+    const healthPct = Math.round(((hCount + wCount * 0.6) / Math.max(1, totalTrees - dCount)) * 100);
+    const remarkedCount = trees.filter((t) => (t.notes && t.notes.trim()) || (Array.isArray(t.remarkLog) && t.remarkLog.length)).length;
+
+    const paidTotal = (state.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const planTotal = (state.plannedExpenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const setupIds = ["exp-2024-seed", "exp-2024-pipe", "exp-2024-dig", "exp-2024-disc", "exp-2026-shed"];
+    const setupTotal = (state.expenses || []).filter((e) => setupIds.includes(e.id) || e.category === "Capital / Setup" || e.category === "Irrigation").reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const runningTotal = paidTotal - setupTotal;
+    const icRows = window.FARM_DATA.pastIntercrops || [];
+    const icProfit = icRows.reduce((s, r) => s + ((r.returned || 0) - (r.spent || 0)), 0);
+
+    const rainyDays = (weatherDays || []).filter((d) => d.rainMm >= 5 || d.rainProb >= 55);
+    const doneTasks = (state.checklist || []).filter((t) => t.done).length;
+    const totalTasks = (state.checklist || []).length;
+    const taskPct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+    kpiEl.innerHTML = `
+      <div class="stat-card">
+        <div class="stat-label">Orchard Health</div>
+        <div class="stat-value" style="color:${healthPct >= 80 ? "#1B5E3A" : "var(--amber)"};">${healthPct}%</div>
+        <div class="stat-note">${coconuts.length} coco · ${jackCount} jack · ${mahCount}+ mah</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Paid</div>
+        <div class="stat-value">₹${Math.round(paidTotal / 1000)}k</div>
+        <div class="stat-note">₹${paidTotal.toLocaleString("en-IN")} • Net w/ intercrop: ₹${Math.round((paidTotal - icProfit) / 1000)}k</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">10-Day Weather</div>
+        <div class="stat-value" style="color:${rainyDays.length ? "#1D6494" : "#1B5E3A"};">${rainyDays.length ? `${rainyDays.length} Rain` : "Clear"}</div>
+        <div class="stat-note">${weatherDays.length ? `Koothangudi / Aranthangi` : "Open Today tab to refresh"}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Checklist &amp; Notes</div>
+        <div class="stat-value">${taskPct}%</div>
+        <div class="stat-note">${doneTasks}/${totalTasks} done • ${remarkedCount} palm remark(s)</div>
+      </div>
+    `;
+
+    // Live Smart Recommendations
+    const recs = [];
+    if (rainyDays.length) {
+      const dStr = rainyDays.slice(0, 2).map((d) => new Date(d.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })).join(", ");
+      recs.push({ cls: "amber", tag: "WEATHER", title: `Rain risk on ${dStr}`, body: "Hold MOP/SSP/Urea & spraying before rain; skip pumping. Check R6-C2 borewell & R14 drainage.", jump: "today", cta: "Open Weather →" });
+    } else if (weatherDays.length) {
+      recs.push({ cls: "good", tag: "WEATHER", title: "Clear 10-day work window", body: "Great stretch to finish basin cleaning, termite spot drench & your 1.07 kg/palm mix.", jump: "today", cta: "View Forecast →" });
+    }
+
+    if (uCount > 0) {
+      recs.push({ cls: "urgent", tag: "URGENT PALMS", title: `${uCount} Urgent palm(s) flagged`, body: "Prioritize red-ribbon palms for mud collar clearing, termite drench or beetle axil filling.", jump: "trees", cta: "Inspect Map →" });
+    } else {
+      recs.push({ cls: "good", tag: "PEST CHECK", title: "Tag problem palms on the map", body: "Mark the 11 cleaned palms & any active termite/rhino palms so 30d/60d photo reminders kick in.", jump: "trees", cta: "Open 15×12 Map →" });
+    }
+
+    recs.push({ cls: "good", tag: "FERTILIZER READY", title: "46.9 + 46.9 + 75.2 kg mix ready", body: "Keep 3.1/3.1/4.8 kg aside dry. Spread ~1.07 kg/palm on damp soil (1–1.5 ft from trunk) + light watering.", jump: "calculators", cta: "Batch Mix & WA →" });
+    recs.push({ cls: "amber", tag: "JAN–FEB DATES", title: "Jan 30 PKM-1 Moringa • Feb 5 Drip", body: "14 plants per N–S col (~12.5 ft from coconuts) with peacock guards! Plan ~575 ft border drip line.", jump: "today", cta: "Open Calendar →" });
+    recs.push({ cls: "good", tag: "COST SAVINGS", title: "Save ~₹15k+/yr going forward", body: "Drop Monocrotophos (~₹4k/yr), cut repeated rotavator (₹9k–₹18k/yr), & ₹25/palm cleaning saved ₹790!", jump: "log", cta: "View Ledger →" });
+    recs.push({ cls: "good", tag: "MARKET SIGNAL", title: "Winter Drumstick ~₹115–₹120/kg", body: "Peak TN market demand supports your low-cost NE/N–S PKM-1 Moringa pilot (month 7–8 harvest).", jump: "integrated", cta: "Market Prices →" });
+
+    recEl.innerHTML = recs.map((r) => `
+      <div class="dash-rec ${r.cls}">
+        <div>
+          <span class="badge badge-${r.cls === "urgent" ? "critical" : r.cls === "amber" ? "high" : "good"}">${r.tag}</span>
+          <div style="font-weight:700;font-size:0.95rem;margin-top:6px;">${esc(r.title)}</div>
+          <div class="small muted" style="margin-top:3px;">${esc(r.body)}</div>
+        </div>
+        <button type="button" class="btn btn-sm" data-dash-jump="${r.jump}" style="align-self:flex-start;">${esc(r.cta)}</button>
+      </div>
+    `).join("");
+
+    recEl.querySelectorAll("[data-dash-jump]").forEach((b) => {
+      b.addEventListener("click", () => switchTab(b.dataset.dashJump));
+    });
+
+    // Orchard Health panel
+    const denom = Math.max(1, totalTrees);
+    const pH = (hCount / denom) * 100;
+    const pW = (wCount / denom) * 100;
+    const pU = (uCount / denom) * 100;
+    const pD = (dCount / denom) * 100;
+    healthEl.innerHTML = `
+      <div class="health-bar">
+        <span style="width:${pH}%;background:#1B5E3A;" title="Healthy"></span>
+        <span style="width:${pW}%;background:#6DB36F;" title="Watch"></span>
+        <span style="width:${pU}%;background:#C83328;" title="Urgent"></span>
+        <span style="width:${pD}%;background:#9AA19C;" title="Replace"></span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.86rem;">
+        <div>🟢 <strong>Healthy:</strong> ${hCount}</div>
+        <div>🟡 <strong>Watch / R14:</strong> ${wCount}</div>
+        <div>🔴 <strong>Urgent:</strong> ${uCount}</div>
+        <div>⚪ <strong>Replace / Dead:</strong> ${dCount}</div>
+        <div>🏠 <strong>Shed:</strong> R5 (C7–C8)</div>
+        <div>💧 <strong>Borewell:</strong> R6-C2</div>
+      </div>
+      <div class="small muted mt-12">Palm age: <strong>${age.yearsInField} yrs in field</strong> (${age.totalAgeYears} yrs total) • Stage: ${esc(age.stageLabel)}</div>
+    `;
+
+    // Money Snapshot panel
+    const maxBar = Math.max(1, paidTotal, setupTotal + runningTotal);
+    const barRow = (lbl, val, color) => `
+      <div style="margin-bottom:9px;">
+        <div class="flex-between small"><strong>${lbl}</strong><span>₹${Math.abs(val).toLocaleString("en-IN")}</span></div>
+        <div class="progress-track" style="height:8px;margin-top:3px;"><div style="height:100%;width:${Math.min(100, Math.round((Math.abs(val) / maxBar) * 100))}%;background:${color};border-radius:999px;"></div></div>
+      </div>
+    `;
+    moneyEl.innerHTML = `
+      ${barRow("One-time Setup / Capital", setupTotal, "#1E4D36")}
+      ${barRow("2.5-yr Running Costs", runningTotal, "#4A7C59")}
+      ${barRow("Intercrop Net Profit (Offset!)", icProfit, "#2B8A57")}
+      ${barRow("Pending Balance (Cleaning @ ₹25)", planTotal, "#C87A24")}
+      <div class="small muted mt-12">Net cash invested after +₹${icProfit.toLocaleString("en-IN")} intercrop profit: <strong>₹${(paidTotal - icProfit).toLocaleString("en-IN")}</strong></div>
+    `;
   }
 
   // --- 10-DAY LIVE WEATHER (Open-Meteo, Koothangudi / Kovilvayal, Aranthangi 10.16255°N, 79.04869°E) ---
@@ -1038,6 +1180,7 @@
 
     renderWeatherChecker();
     renderMonthCalendar();
+    renderDashboard();
   }
 
   function toIsoDate(d) {

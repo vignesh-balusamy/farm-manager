@@ -1164,6 +1164,43 @@ tr:last-child td {
   color: var(--text-muted);
 }
 
+/* Dashboard Insights */
+.dash-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.dash-rec {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-rec.urgent { border-left-color: var(--danger); background: var(--danger-soft); }
+.dash-rec.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+.dash-rec.good { border-left-color: #2D7A50; background: var(--surface-tint); }
+
+.health-bar {
+  display: flex;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #E7E2D4;
+  margin-bottom: 12px;
+}
+
+.health-bar > span {
+  display: block;
+  height: 100%;
+}
+
 /* 10-Day Weather Strip & Activity Checker */
 .weather-strip {
   display: grid;

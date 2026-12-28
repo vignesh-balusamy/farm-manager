@@ -313,7 +313,7 @@ window.FarmAdvisor = {
       return {
         title: "Why Potash (MOP) Is the #1 Nutrient for Coconut",
         answer: `For your ${active} Siranjeevi palms (${age.yearsInField} yrs in field — entering pre-bearing transition), **Potash (K) is literally the engine of coconut health, flowering, and yield.**`,
-        why: "• **Water & Drought Control:** Potash opens/closes leaf pores (stomata). In Peravurani's hot Mar–May summers, K-rich palms lose far less water and suffer less termite stress.\n• **Flowering & Nut Retention:** Drives flower spathe formation and prevents tiny button shedding.\n• **Heavier Nuts & Thick Kernel:** Every harvested coconut exports huge Potassium out of the soil.\n• **Disease & Wind Armour:** Thickens cell walls against leaf spot, cracks, and delta cyclone winds.",
+        why: "• **Water & Drought Control:** Potash opens/closes leaf pores (stomata). In Aranthangi's hot Mar–May summers, K-rich palms lose far less water and suffer less termite stress.\n• **Flowering & Nut Retention:** Drives flower spathe formation and prevents tiny button shedding.\n• **Heavier Nuts & Thick Kernel:** Every harvested coconut exports huge Potassium out of the soil.\n• **Disease & Wind Armour:** Thickens cell walls against leaf spot, cracks, and delta cyclone winds.",
         steps: [
           `Apply **${fert.perPalm.mopG} g MOP/palm** in this split (${fert.totalKg.mop} kg total for ${active} palms).`,
           "Spread in a circular ring 1–1.5 ft from the cleaned trunk (never touching the collar!).",
@@ -405,7 +405,7 @@ window.FarmAdvisor = {
       return {
         title: "PKM-1 Moringa Between Coconut Palms (North-East Row Plan)",
         answer: "**Smart, low-risk choice!** At **25×25 ft spacing**, you have plenty of sunlight in the **north-east row** to test **1–2 PKM-1 Moringa plants per gap** right in the midpoint between two coconut palms — with **8–10 ft clearance from each coconut trunk**.",
-        why: "PKM-1 (TNAU Periyakulam variety) is a fast, bush-type drumstick that starts flowering in **5–6 months** and harvests in **7–8 months**. It needs very little water, tolerates Peravurani heat, and adds a small steady income + windbreak — **without** repeating your ₹90k maize / ₹50k groundnut mistake.",
+        why: "PKM-1 (TNAU Periyakulam variety) is a fast, bush-type drumstick that starts flowering in **5–6 months** and harvests in **7–8 months**. It needs very little water, tolerates Aranthangi heat, and adds a small steady income + windbreak — **without** locking up ₹50k–₹90k upfront like maize or groundnut.",
         steps: [
           "**Buy certified PKM-1 seed** (TNAU / KVK / trusted nursery — ~₹300–₹600 packet covers the whole row!). Avoid random loose seeds.",
           "**Exact gap spacing:** Place the pit dead-center between 2 coconut palms (8–10 ft away from both coconut basins so roots & drip water stay balanced).",
