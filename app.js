@@ -1037,6 +1037,7 @@
     adv.innerHTML = `<div class="alert-banner ${rainyDays.length ? "alert-amber" : "alert-green"}" style="margin-bottom:0;flex-direction:column;gap:4px;">${tips.map((t) => `<div class="small">${t}</div>`).join("")}</div>`;
 
     renderWeatherChecker();
+    renderMonthCalendar();
   }
 
   function toIsoDate(d) {
@@ -1052,7 +1053,7 @@
     label.textContent = `${months[calViewMonth]} ${calViewYear}`;
 
     const customWithDates = (state.checklist || []).filter((t) => String(t.id || "").startsWith("chk-custom-") && t.dueDate && !t.done);
-    const events = window.CalendarExporter.buildEvents(state.profile, customWithDates);
+    const events = window.CalendarExporter.buildEvents(state.profile, customWithDates, weatherDays);
     const byDate = {};
     events.forEach((ev) => {
       const iso = toIsoDate(ev.date);
@@ -1997,11 +1998,12 @@
       renderMonthCalendar();
     });
 
-    // Calendar exports (includes custom reminders with target dates!)
+    // Calendar exports (includes custom reminders + live weather alerts!)
     const exportCal = () => {
       const customWithDates = (state.checklist || []).filter((t) => String(t.id || "").startsWith("chk-custom-") && t.dueDate && !t.done);
-      window.CalendarExporter.downloadICS(state.profile, customWithDates);
-      toast(`Downloaded .ics (${customWithDates.length ? `+${customWithDates.length} custom reminder(s)` : "all farm reminders"})!`);
+      window.CalendarExporter.downloadICS(state.profile, customWithDates, weatherDays);
+      const rainCnt = (weatherDays || []).filter((w) => w.rainMm >= 5 || w.rainProb >= 55).length;
+      toast(`Downloaded weather-aware .ics (${rainCnt} rain alert(s), ${customWithDates.length} custom)!`);
     };
     document.getElementById("btnExportCalendar").addEventListener("click", exportCal);
     document.getElementById("btnExportCalendar2").addEventListener("click", exportCal);

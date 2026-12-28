@@ -41,11 +41,42 @@ window.CalendarExporter = {
     return d;
   },
 
-  buildEvents(profile, customTasks = []) {
+  buildEvents(profile, customTasks = [], weatherDays = []) {
     const now = new Date();
     const visitDay = Math.min(Math.max(parseInt(profile.visitDayOfMonth, 10) || 28, 1), 28);
-    const active = profile.activePalms || 160;
+    const active = profile.activePalms || 158;
     const events = [];
+
+    const fmtIso = (d) => `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}-${this.pad(d.getDate())}`;
+    const weatherByIso = {};
+    (weatherDays || []).forEach((w) => { weatherByIso[w.date] = w; });
+    const weatherLine = (d) => {
+      const w = weatherByIso[fmtIso(d)];
+      if (!w) return "";
+      return `Weather (Aranthangi): ${w.tMax}°/${w.tMin}°C, ${w.rainProb}% rain (${w.rainMm} mm), wind ${w.windKmh} km/h.`;
+    };
+    const rainRiskTitle = (d, summary) => {
+      const w = weatherByIso[fmtIso(d)];
+      if (!w) return summary;
+      if ((w.rainMm >= 5 || w.rainProb >= 60) && /fertiliz|mop|ssp|urea|spray|drench|clean|plough/i.test(summary)) {
+        return `[RESCHEDULE? ${w.rainProb}% RAIN] ${summary}`;
+      }
+      return summary;
+    };
+
+    // 0. Dynamic Weather Action Alerts from live 10-day forecast
+    (weatherDays || []).forEach((w) => {
+      if (w.rainMm >= 5 || w.rainProb >= 55) {
+        const parts = w.date.split("-").map(Number);
+        events.push({
+          uid: `vignesh-weather-rain-${w.date}@farmmanager`,
+          date: new Date(parts[0], parts[1] - 1, parts[2]),
+          summary: `🌧️ WEATHER ALERT: ${w.rainProb}% rain (${w.rainMm} mm) — Hold fert/spray`,
+          description: `Live Koothangudi/Aranthangi forecast: ${w.tMax}°/${w.tMin}°C, ${w.rainProb}% rain (${w.rainMm} mm), wind ${w.windKmh} km/h.\nAction: Hold MOP/SSP/Urea & neem/termite spraying; skip borewell pumping; check R6-C2 & R14 drainage.`,
+          alarmHoursBefore: 12
+        });
+      }
+    });
 
     // 1. Immediate urgent reminders from today
     const urgentSteps = [
@@ -72,11 +103,13 @@ window.CalendarExporter = {
     ];
 
     urgentSteps.forEach((u, i) => {
+      const dt = this.addDays(now, u.offset);
+      const wNote = weatherLine(dt);
       events.push({
         uid: `thennai-urgent-${i}-${this.fmtDate(now)}@farmadvisor`,
-        date: this.addDays(now, u.offset),
-        summary: u.summary,
-        description: u.desc,
+        date: dt,
+        summary: rainRiskTitle(dt, u.summary),
+        description: wNote ? `${u.desc}\n\n${wNote}` : u.desc,
         alarmHoursBefore: 12
       });
     });
@@ -110,11 +143,12 @@ window.CalendarExporter = {
       const parts = String(t.dueDate).split("-").map(Number);
       if (parts.length !== 3 || !parts[0]) return;
       const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const wNote = weatherLine(dt);
       events.push({
         uid: `${t.id || "custom-" + Date.now()}@farmmanager`,
         date: dt,
-        summary: `[${String(t.category || "Farm").toUpperCase()}] ${t.title}`,
-        description: [t.steps || "", t.tamil ? `Tamil: ${t.tamil}` : ""].filter(Boolean).join("\n"),
+        summary: rainRiskTitle(dt, `[${String(t.category || "Farm").toUpperCase()}] ${t.title}`),
+        description: [t.steps || "", t.tamil ? `Tamil: ${t.tamil}` : "", wNote].filter(Boolean).join("\n"),
         alarmHoursBefore: 24
       });
     });
@@ -160,8 +194,8 @@ window.CalendarExporter = {
     return events;
   },
 
-  generateICS(profile, customTasks = []) {
-    const events = this.buildEvents(profile, customTasks);
+  generateICS(profile, customTasks = [], weatherDays = []) {
+    const events = this.buildEvents(profile, customTasks, weatherDays);
     const stamp = this.fmtTimestamp(new Date());
     const lines = [
       "BEGIN:VCALENDAR",
@@ -195,8 +229,8 @@ window.CalendarExporter = {
     return lines.join("\r\n");
   },
 
-  downloadICS(profile, customTasks = []) {
-    const content = this.generateICS(profile, customTasks);
+  downloadICS(profile, customTasks = [], weatherDays = []) {
+    const content = this.generateICS(profile, customTasks, weatherDays);
     const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
